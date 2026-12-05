@@ -1,5 +1,6 @@
 import sbt.*
 import sbt.Keys.*
+import snx.sbt.SNXImports.SNX
 
 /** Build integration for the curated datasets: the tasks that regenerate and
   * gate them, and the generators that compile them into each module's packed
@@ -110,7 +111,7 @@ object Data:
             (Compile / classDirectory).value,
             ((Compile / sourceManaged).value ** "*.scala").get(),
             limits,
-            virtualAxes.value.contains(VirtualAxis.native),
+            virtualAxes.value.contains(SNX.axis),
             streams.value.log
           )
         )
