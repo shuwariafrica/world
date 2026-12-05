@@ -26,10 +26,6 @@ object WorldUnidocPlugin extends AutoPlugin:
     val generateUnidoc = taskKey[File]("Generate unified API documentation with static site")
     val preprocessDocs = taskKey[File]("Preprocess documentation with mdoc and copy assets")
 
-    // Version keys for injection into documentation via mdoc
-    val scalaJsVersion = settingKey[String]("Scala.js version used in the project")
-    val scalaNativeVersion = settingKey[String]("Scala Native version used in the project")
-
   import autoImport._
 
   // All generated artefacts are derived from this docs project's own scope, so they
@@ -50,8 +46,6 @@ object WorldUnidocPlugin extends AutoPlugin:
     mdocOut := processedDocs.value / "_docs",
     mdocVariables := Map(
       "SCALA3_VERSION" -> scalaVersion.value,
-      "SCALAJS_VERSION" -> pluginVersions.value.scalaJS,
-      "SCALANATIVE_VERSION" -> pluginVersions.value.scalaNative,
       "JDK_VERSION" -> {
         val version = java.lang.Runtime.version()
         s"${version.feature()}.${version.interim()}.${version.update()}"
@@ -181,28 +175,4 @@ object WorldUnidocPlugin extends AutoPlugin:
       siteDir
     }
   )
-
-  final private case class PluginVersions(scalaJS: String, scalaNative: String)
-
-  private lazy val pluginVersions = Def.setting[PluginVersions] {
-    val sourceFile = (LocalRootProject / baseDirectory).value / "project" / "plugins.sbt"
-    val lines = IO.read(sourceFile)
-
-    def findVersion(regex: scala.util.matching.Regex, pluginName: String): String =
-      regex
-        .findFirstMatchIn(lines)
-        .map(_.group(1)) // Extract the first captured group (the version string)
-        .getOrElse(sys.error(s"Could not find version for $pluginName in $sourceFile"))
-
-    // Regex to find: addSbtPlugin("org.scala-js" % "sbt-scalajs" % "VERSION")
-    val scalaJsRegex = """addSbtPlugin\("org\.scala-js"\s*%\s*"sbt-scalajs"\s*%\s*"([^"]+)"\)""".r
-
-    // Regex to find: addSbtPlugin("org.scala-native" % "sbt-scala-native" % "VERSION")
-    val scalaNativeRegex = """addSbtPlugin\("org\.scala-native"\s*%\s*"sbt-scala-native"\s*%\s*"([^"]+)"\)""".r
-
-    PluginVersions(
-      scalaJS = findVersion(scalaJsRegex, "sbt-scalajs"),
-      scalaNative = findVersion(scalaNativeRegex, "sbt-scala-native")
-    )
-  }
 end WorldUnidocPlugin

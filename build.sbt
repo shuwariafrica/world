@@ -40,8 +40,8 @@ val `world-core` =
     .settings(Compat.settings)
     .settings(libraryDependencies += Libraries.boilerplate)
     .jvmPlatform(Seq(Libraries.scala3))
-    .jsPlatform(Seq(Libraries.scala3))
-    .nativePlatform(Seq(Libraries.scala3), nativeSettings)
+    .jsPlatform(Seq(Libraries.scala3), jsSettings)
+    .snxPlatform(Seq(Libraries.scala3), nativeSettings)
 
 val world =
   projectMatrix
@@ -56,8 +56,8 @@ val world =
     .settings(Data.registers)
     .settings(libraryDependencies += Libraries.`boilerplate-testkit` % Test)
     .jvmPlatform(Seq(Libraries.scala3))
-    .jsPlatform(Seq(Libraries.scala3))
-    .nativePlatform(Seq(Libraries.scala3), nativeSettings)
+    .jsPlatform(Seq(Libraries.scala3), jsSettings)
+    .snxPlatform(Seq(Libraries.scala3), nativeSettings)
 
 val `world-money` =
   projectMatrix
@@ -71,8 +71,8 @@ val `world-money` =
     .settings(Compat.settings)
     .settings(Data.monetary)
     .jvmPlatform(Seq(Libraries.scala3))
-    .jsPlatform(Seq(Libraries.scala3))
-    .nativePlatform(Seq(Libraries.scala3), nativeSettings)
+    .jsPlatform(Seq(Libraries.scala3), jsSettings)
+    .snxPlatform(Seq(Libraries.scala3), nativeSettings)
 
 val `world-quantity` =
   projectMatrix
@@ -85,8 +85,8 @@ val `world-quantity` =
     .settings(publishSettings)
     .settings(Compat.settings)
     .jvmPlatform(Seq(Libraries.scala3))
-    .jsPlatform(Seq(Libraries.scala3))
-    .nativePlatform(Seq(Libraries.scala3), nativeSettings)
+    .jsPlatform(Seq(Libraries.scala3), jsSettings)
+    .snxPlatform(Seq(Libraries.scala3), nativeSettings)
 
 val `world-id` =
   projectMatrix
@@ -101,8 +101,8 @@ val `world-id` =
     .settings(Data.identifiers)
     .settings(libraryDependencies += Libraries.`boilerplate-testkit` % Test)
     .jvmPlatform(Seq(Libraries.scala3))
-    .jsPlatform(Seq(Libraries.scala3))
-    .nativePlatform(Seq(Libraries.scala3), nativeSettings)
+    .jsPlatform(Seq(Libraries.scala3), jsSettings)
+    .snxPlatform(Seq(Libraries.scala3), nativeSettings)
 
 val `world-address` =
   projectMatrix
@@ -117,8 +117,8 @@ val `world-address` =
     .settings(Data.addressing)
     .settings(libraryDependencies += Libraries.`boilerplate-testkit` % Test)
     .jvmPlatform(Seq(Libraries.scala3))
-    .jsPlatform(Seq(Libraries.scala3))
-    .nativePlatform(Seq(Libraries.scala3), nativeSettings)
+    .jsPlatform(Seq(Libraries.scala3), jsSettings)
+    .snxPlatform(Seq(Libraries.scala3), nativeSettings)
 
 val `world-party` =
   projectMatrix
@@ -131,8 +131,8 @@ val `world-party` =
     .settings(publishSettings)
     .settings(Compat.settings)
     .jvmPlatform(Seq(Libraries.scala3))
-    .jsPlatform(Seq(Libraries.scala3))
-    .nativePlatform(Seq(Libraries.scala3), nativeSettings)
+    .jsPlatform(Seq(Libraries.scala3), jsSettings)
+    .snxPlatform(Seq(Libraries.scala3), nativeSettings)
 
 val `world-text` =
   projectMatrix
@@ -153,8 +153,8 @@ val `world-text` =
     .settings(publishSettings)
     .settings(Compat.settings)
     .jvmPlatform(Seq(Libraries.scala3))
-    .jsPlatform(Seq(Libraries.scala3))
-    .nativePlatform(Seq(Libraries.scala3), nativeSettings)
+    .jsPlatform(Seq(Libraries.scala3), jsSettings)
+    .snxPlatform(Seq(Libraries.scala3), nativeSettings)
 
 val `world-jdk` =
   projectMatrix
@@ -214,6 +214,10 @@ val `world-site` =
     .settings(publish / skip := true)
     .settings(rewriteSettings)
     .settings(scalaVersion := Libraries.scala3)
+    // sbt-mdoc 2.10.0 resolves only `-Xplugin:` virtual paths, so a SemanticDB target reaches mdoc's
+    // compiler as a literal `${OUT}/...` and lands in the working directory. Nothing reads the site's
+    // SemanticDB. Retire once sbt-mdoc resolves every virtual path it passes on.
+    .settings(semanticdbEnabled := false)
     .dependsOn(
       `world-core`.jvm(Libraries.scala3),
       world.jvm(Libraries.scala3),
@@ -260,7 +264,7 @@ val `world-jvm` =
 val `world-js` =
   projectMatrix
     .in(file(".js"))
-    .jsPlatform(Seq(Libraries.scala3))
+    .jsPlatform(Seq(Libraries.scala3), jsSettings)
     .defaultAxes(VirtualAxis.js, VirtualAxis.scalaABIVersion(Libraries.scala3))
     .settings(publish / skip := true)
     .aggregate(
@@ -277,8 +281,8 @@ val `world-js` =
 val `world-native` =
   projectMatrix
     .in(file(".native"))
-    .nativePlatform(Seq(Libraries.scala3))
-    .defaultAxes(VirtualAxis.native, VirtualAxis.scalaABIVersion(Libraries.scala3))
+    .snxPlatform(Seq(Libraries.scala3), nativeSettings)
+    .defaultAxes(SNX.axis, VirtualAxis.scalaABIVersion(Libraries.scala3))
     .settings(publish / skip := true)
     .aggregate(
       `world-core`,
@@ -313,8 +317,15 @@ def compilerSettings = List(
   Test / doc / scalacOptions := Nil
 )
 
-def nativeSettings = List(
-  libraryDependencySchemes += "org.scala-native" % "test-interface_native0.5_3" % VersionScheme.Always
+// world ships NIR, so the program a consumer runs is their release-mode link of it; the suites
+// verify that program rather than a debug link of the same NIR.
+def nativeSettings: List[Setting[?]] = List(
+  Test / SNX.mode := scala.scalanative.build.Mode.releaseFull
+)
+
+// The fully optimised stage is the one a consumer's production bundle is linked with.
+def jsSettings: List[Setting[?]] = List(
+  Test / scalaJSStage := FullOptStage
 )
 
 def formattingSettings = List(

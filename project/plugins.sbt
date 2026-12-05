@@ -1,13 +1,11 @@
-resolvers += "central-snapshots".at("https://central.sonatype.com/repository/maven-snapshots/")
-
-addSbtPlugin("africa.shuwari" % "sbt-version" % "0.10.0")
-addSbtPlugin("org.scalameta" % "sbt-mdoc" % "2.9.2")
+addSbtPlugin("africa.shuwari" % "sbt-version" % "0.11.0")
+addSbtPlugin("org.scalameta" % "sbt-mdoc" % "2.10.0")
 addSbtPlugin("org.scalameta" % "sbt-scalafmt" % "2.6.2")
-addSbtPlugin("com.github.sbt" % "sbt-pgp" % "2.3.2")
+addSbtPlugin("com.github.sbt" % "sbt-pgp" % "2.4.0")
 addSbtPlugin("africa.shuwari.sbt" % "sbt-shuwari" % "0.16.0")
 
-addSbtPlugin("org.scala-js" % "sbt-scalajs" % "1.22.0")
-addSbtPlugin("org.scala-native" % "sbt-scala-native" % "0.5.13-20261107-69432d9-SNAPSHOT")
+addSbtPlugin("org.scala-js" % "sbt-scalajs" % "1.23.0")
+addSbtPlugin("africa.shuwari" % "sbt-snx" % "0.5.1")
 
 addSbtPlugin("ch.epfl.scala" % "sbt-scalafix" % "0.14.10")
 addSbtPlugin("com.github.sbt" % "sbt-unidoc" % "0.6.1")

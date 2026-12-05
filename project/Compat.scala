@@ -1,8 +1,6 @@
 import scala.jdk.CollectionConverters.*
-import scala.scalanative.sbtplugin.ScalaNativeCrossVersion
 
 import com.typesafe.tools.mima.plugin.MimaPlugin.autoImport.*
-import org.scalajs.sbtplugin.ScalaJSCrossVersion
 import sbt.*
 import sbt.Keys.*
 
@@ -18,12 +16,9 @@ object Compat:
 
   def settings: List[Setting[?]] = List(
     compatBaselines := Nil,
-    // A matrix row's own crossVersion reads as plain binary, so a JS or Native row would
-    // otherwise resolve the JVM baseline.
-    mimaPreviousArtifacts := {
-      val platform = crossVersion(virtualAxes.value)
-      compatBaselines.value.map(v => (organization.value % moduleName.value % v).cross(platform)).toSet
-    },
+    // Binary only: sbt adds each row's platform tag (`sjs1`, `native0.5`) when it resolves the
+    // baseline, so a platform prefix here would name it twice.
+    mimaPreviousArtifacts := compatBaselines.value.map(v => organization.value %% moduleName.value % v).toSet,
     // Reporting is a side effect over transient inputs, so it opts out of the build cache.
     compatReport := Def.uncached {
       val log = streams.value.log
@@ -53,11 +48,6 @@ object Compat:
       end if
     }
   )
-
-  private def crossVersion(axes: Seq[VirtualAxis]): CrossVersion =
-    if axes.contains(VirtualAxis.js) then ScalaJSCrossVersion.binary
-    else if axes.contains(VirtualAxis.native) then ScalaNativeCrossVersion.binary
-    else CrossVersion.binary
 
   private def tastyProblems
       (
