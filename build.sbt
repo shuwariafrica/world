@@ -320,7 +320,10 @@ def compilerSettings = List(
 // world ships NIR, so the program a consumer runs is their release-mode link of it; the suites
 // verify that program rather than a debug link of the same NIR.
 def nativeSettings: List[Setting[?]] = List(
-  Test / SNX.mode := scala.scalanative.build.Mode.releaseFull
+  Test / SNX.mode := scala.scalanative.build.Mode.releaseFull,
+  // On Windows the GC commits its metadata in proportion to the maximum heap, physical memory by default, and every
+  // test binary of a run is alive at once. Retire once Scala Native commits that metadata on demand.
+  Test / test / envVars += "GC_MAXIMUM_HEAP_SIZE" -> "128m"
 )
 
 // The fully optimised stage is the one a consumer's production bundle is linked with.
