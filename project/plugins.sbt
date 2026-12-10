@@ -2,7 +2,7 @@ addSbtPlugin("africa.shuwari" % "sbt-version" % "0.11.0")
 addSbtPlugin("org.scalameta" % "sbt-mdoc" % "2.10.0")
 addSbtPlugin("org.scalameta" % "sbt-scalafmt" % "2.6.2")
 addSbtPlugin("com.github.sbt" % "sbt-pgp" % "2.4.0")
-addSbtPlugin("africa.shuwari.sbt" % "sbt-shuwari" % "0.16.0")
+addSbtPlugin("africa.shuwari.sbt" % "sbt-shuwari" % "0.17.0")
 
 addSbtPlugin("org.scala-js" % "sbt-scalajs" % "1.23.0")
 addSbtPlugin("africa.shuwari" % "sbt-snx" % "0.5.1")
