@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Targets: Git Bash on GitHub's Windows runners, whose images ship 7-Zip and, since Git for
+# Windows 2.56.1, no unzip. Stands in for unzip in the one form sbt/setup-sbt runs when its
+# runner cache is cold, `unzip -o <archive> -d <directory>`, and refuses any other form. CI puts
+# this directory on PATH only where no unzip is found. Remove it once setup-sbt unpacks without
+# unzip or the image ships one.
+set -euo pipefail
+shopt -s inherit_errexit
+unset CDPATH
+
+readonly EXIT_USAGE=2
+readonly EXIT_MISSING_TOOL=3
+
+usage() {
+  printf 'usage: unzip -o <archive> -d <directory>\n' >&2
+  exit "${EXIT_USAGE}"
+}
+
+main() {
+  local archive='' directory=''
+  while (($# > 0)); do
+    case "$1" in
+      -o) shift ;;
+      -d)
+        [[ $# -ge 2 ]] || usage
+        directory="$2"
+        shift 2
+        ;;
+      -*) usage ;;
+      *)
+        [[ -z "${archive}" ]] || usage
+        archive="$1"
+        shift
+        ;;
+    esac
+  done
+  [[ -n "${archive}" && -n "${directory}" ]] || usage
+  command -v 7z >/dev/null || {
+    printf 'unzip: 7z is not on PATH\n' >&2
+    exit "${EXIT_MISSING_TOOL}"
+  }
+  7z x -y "-o${directory}" -- "${archive}" >/dev/null
+}
+
+if ! (return 0 2>/dev/null); then
+  main "$@"
+  exit
+fi

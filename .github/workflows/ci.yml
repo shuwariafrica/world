@@ -152,6 +152,12 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JDK_RELEASE }}
 
+      # Git for Windows 2.56.1 ships no unzip, which setup-sbt runs when its cache is cold.
+      - name: Provide unzip for setup-sbt (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: command -v unzip >/dev/null || cygpath -w "${GITHUB_WORKSPACE}/project/scripts/windows" >>"${GITHUB_PATH}"
+
       - name: Set up sbt
         uses: sbt/setup-sbt@67d461eba2c4753196c230e02da850757ba4775e # v1.5.14
 
