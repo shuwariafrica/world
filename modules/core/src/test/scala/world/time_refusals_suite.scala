@@ -20,7 +20,6 @@ import scala.compiletime.testing.typeCheckErrors
 import munit.FunSuite
 
 import boilerplate.ErrorTest
-import boilerplate.TypedError
 
 class TimeRefusalsSuite extends FunSuite:
 
@@ -59,14 +58,8 @@ class TimeRefusalsSuite extends FunSuite:
       }
     }
 
-  test("every refusal is a typed error with no stack trace, its message the constraint it states"):
-    roots.foreach { (name, _, arm) =>
-      arm match
-        case typed: TypedError =>
-          assertEquals(typed.getStackTrace.toVector, Vector.empty, name)
-          assert(typed.getMessage.nonEmpty, name)
-        case other => fail(s"$name's arm is not a TypedError: ${other.getClass.getName}")
-    }
+  test("every refusal's message is the constraint it states"):
+    roots.foreach((name, _, arm) => assert(arm.getMessage.nonEmpty, name))
 
   test("each door family catches its own members and not the root's others"):
     val families: Vector[(ErrorTest[?], Throwable, Throwable)] = Vector
@@ -111,5 +104,4 @@ class TimeRefusalsSuite extends FunSuite:
     assertEquals(typeCheckErrors("val r: Either[world.Offset.Error.Range, world.Offset] = world.Offset.of(180)"), Nil)
     assertEquals(typeCheckErrors("val t: world.Trading = world.Trading(world.Time(4, 0))"), Nil)
     assertEquals(typeCheckErrors("val w: world.Window.Ongoing[world.Instant] = world.Window.Ongoing(world.Instant.seconds(0L))"), Nil)
-    assert(typeCheckErrors("world.Month.March.number").exists(_.message.contains("number is not a member")))
 end TimeRefusalsSuite

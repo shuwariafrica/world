@@ -22,7 +22,7 @@ val `world-core` =
     .settings(unitTestSettings)
     .settings(publishSettings)
     .settings(Compat.settings)
-    .settings(Compat.compatBaselines := List("0.1.0"))
+    .settings(Compat.compatBaselines := List("0.2.0-alpha.1"))
     .settings(libraryDependencies += Libraries.boilerplate)
     .settings(libraryDependencies += Libraries.`boilerplate-testkit` % Test)
     .settings(Budgets(classfiles = 2354000L, nir = 2581000L))
@@ -43,6 +43,7 @@ val `world-net` =
     .settings(unitTestSettings)
     .settings(publishSettings)
     .settings(Compat.settings)
+    .settings(Compat.compatBaselines := List("0.2.0-alpha.1"))
     .settings(libraryDependencies += Libraries.`boilerplate-testkit` % Test)
     .settings(Budgets(classfiles = 527000L, nir = 619000L))
     .jvmPlatform(Seq(Libraries.scala3))
@@ -58,6 +59,7 @@ val `world-ip4s` =
     .settings(unitTestSettings)
     .settings(publishSettings)
     .settings(Compat.settings)
+    .settings(Compat.compatBaselines := List("0.2.0-alpha.1"))
     .settings(libraryDependencies += Libraries.ip4s)
     .settings(Budgets(classfiles = 28000L, nir = 32000L))
     .jvmPlatform(Seq(Libraries.scala3))
@@ -73,7 +75,7 @@ val `world-quantity` =
     .settings(unitTestSettings)
     .settings(publishSettings)
     .settings(Compat.settings)
-    .settings(Compat.compatBaselines := List("0.1.0"))
+    .settings(Compat.compatBaselines := List("0.2.0-alpha.1"))
     .settings(libraryDependencies += Libraries.`boilerplate-testkit` % Test)
     .settings(Budgets(classfiles = 180000L, nir = 188000L))
     .jvmPlatform(Seq(Libraries.scala3))
@@ -272,6 +274,6 @@ def publishSettings = licenceSettings ++ headerSettings ++
     publishMavenStyle := true
   )
 
-addCommandAlias("format", "scalafixAll; scalafmtAll; scalafmtSbt; headerCreateAll")
+addCommandAlias("format", "scalafixAll --no-cache; scalafmtAll; scalafmtSbt; headerCreateAll")
 
 addCommandAlias("check", "scalafixAll --check; scalafmtCheckAll; scalafmtSbtCheck; headerCheckAll")

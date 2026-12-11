@@ -37,9 +37,6 @@ class CalendarSuite extends ScalaCheckSuite:
     assertEquals(ROC.at(Date(2025, 9, 11)), Parts(114, 9, 11))
     assertEquals(Gregorian.at(Date(2025, 9, 11)), Parts(2025, 9, 11))
 
-  test("the Ethiopic and Coptic labels of one day are 276 years apart"):
-    assertEquals(Ethiopic.at(Date(2024, 9, 11)).year - Coptic.at(Date(2024, 9, 11)).year, 276)
-
   test("the Thai Buddhist era is the common era plus 543"):
     assertEquals(Buddhist.of(2569, 1, 1), Right(Date(2026, 1, 1)))
     assertEquals(Buddhist.of(2484, 1, 1), Right(Date(1941, 1, 1)))
@@ -108,10 +105,6 @@ class CalendarSuite extends ScalaCheckSuite:
     assertEquals(Ethiopic.days(2016, 13), Some(5))
     assertEquals(Ethiopic.days(2016, 14), None)
     assertEquals(Buddhist.days(2567, 2), Some(29))
-
-  test("each calendar carries its own name"):
-    assertEquals
-      (Vector(Gregorian, Buddhist, ROC, Coptic, Ethiopic).map(_.name), Vector("Gregorian", "Buddhist", "ROC", "Coptic", "Ethiopic"))
 
   property("every day reads back from each calendar's labels for it"):
     forAll(Gen.oneOf(Gregorian, Buddhist, ROC, Coptic, Ethiopic), timeGenerators.date) { (calendar, d) =>

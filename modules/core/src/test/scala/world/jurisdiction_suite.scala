@@ -216,6 +216,12 @@ class JurisdictionSuite extends FunSuite:
     assert(!dated(0).effective.covers(dayBefore(d2020)))
     assert(Effective(d2024).covers(Date(9999, 12, 31)))
 
+  test("the companion's covers answers for a period as its own does"):
+    assertEquals
+      (Vector(dayBefore(d2020), d2020, dayBefore(d2024), d2024).map(Effective.covers(dated(0).effective, _)),
+       Vector(false, true, true, false))
+    assert(Effective.covers(Effective(d2024), Date(9999, 12, 31)))
+
   test("the latest first day among the rows in force governs, a same-day tie going to the later-declared row"):
     assertEquals(Effective.latest(dated, _.effective, d2020).map(_.label), Some("a"))
     assertEquals(Effective.latest(dated, _.effective, d2026).map(_.label), Some("c"))

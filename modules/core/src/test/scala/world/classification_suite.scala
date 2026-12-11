@@ -144,26 +144,22 @@ class ClassificationSuite extends FunSuite:
     accepted("tribe \uD83D\uDE00")
 
   test("the shipped categories carry the names the statutes list them by"):
-    assertEquals
+    val named = Vector
       (
-        Vector
-          (
-            Category.Origin,
-            Category.Politics,
-            Category.Belief,
-            Category.Union,
-            Category.Genetic,
-            Category.Biometric,
-            Category.Health,
-            Category.SexLife,
-            Category.Orientation,
-            Category.Sex,
-            Category.Criminal,
-            Category.Property,
-            Category.Marital,
-            Category.Family
-          ).map(_.name).distinct.length,
-        14
+        Category.Origin -> "racial or ethnic origin",
+        Category.Politics -> "political opinions",
+        Category.Belief -> "religious or philosophical beliefs",
+        Category.Union -> "trade union membership",
+        Category.Genetic -> "genetic data",
+        Category.Biometric -> "biometric data",
+        Category.Health -> "health",
+        Category.SexLife -> "sex life",
+        Category.Orientation -> "sexual orientation",
+        Category.Sex -> "sex",
+        Category.Criminal -> "criminal convictions and offences",
+        Category.Property -> "property details",
+        Category.Marital -> "marital status",
+        Category.Family -> "family details"
       )
-    assertEquals(Category.Criminal.name, "criminal convictions and offences")
+    named.foreach((category, name) => assertEquals(category.name, name))
 end ClassificationSuite

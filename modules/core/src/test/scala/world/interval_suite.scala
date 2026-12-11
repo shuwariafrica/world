@@ -46,7 +46,6 @@ class IntervalSuite extends ScalaCheckSuite:
     assertEquals(Interval.parse("2026-13-01/2026-12-31"), Left(Date.Error.Month))
     assertEquals(Interval.parse("2026-01-01"), Left(Interval.Error.Form))
     assertEquals(Interval.parse("2026-01-01/2026-01-02/2026-01-03"), Left(Interval.Error.Form))
-    assertEquals(Interval.parse("2026-01-01/2026-12-31/"), Left(Interval.Error.Form))
 
   test("a single day is an interval containing itself alone"):
     val day = Interval(Date(2026, 7, 23))

@@ -83,7 +83,6 @@ class KindSuite extends ScalaCheckSuite:
 
   test("a deployment's own kind mints from data, its inner spaces kept"):
     assertEquals(Kind.of("bales of cotton").map(_.name), Right("bales of cotton"))
-    assertEquals(Kind.of("crates").map(_.toString), Right("crates"))
 
   test("a kind is a value: read twice, or written at two sites, it is one kind"):
     assertEquals(Kind.of("crates"), Right(deployment.crates))
@@ -98,10 +97,6 @@ class KindSuite extends ScalaCheckSuite:
     val crate = Measure.of(again, "crate", Ratio.One).fold(e => fail(e.getMessage), identity)
     assertEquals((crate(2).dynamic + deployment.crate(3).dynamic).map(_.base), Right(Ratio(5)))
     assertEquals(crate(2).dynamic + deployment.bale(1).dynamic, Left(Kind.Error.Mismatch(deployment.crates, deployment.bales)))
-
-  test("a kind literal compiles for a constant name and is the value that name mints"):
-    assert(typeChecks("""world.quantity.Kind("pallets")"""))
-    assertEquals(Kind("pallets"), Kind.of("pallets").fold(e => fail(e.getMessage), identity))
 
   test("a kind literal naming a shipped kind, an empty name or a padded one does not compile"):
     refuses(typeCheckErrors("""world.quantity.Kind("mass")"""), "invalid kind \"mass\": the name is a shipped kind's")

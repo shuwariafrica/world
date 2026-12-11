@@ -44,6 +44,14 @@ class MACSuite extends FunSuite:
     assertEquals(MAC.of(Slice.of(bytes)).map(_.value), Right("00-00-5E-00-53-01"))
     assertEquals(MAC.of(Slice.of(bytes)).map(_.octets), Right(Bytes(bytes)))
 
+  test("an address read from a lent buffer keeps none of it: the buffer overwritten afterwards changes nothing"):
+    val bytes = Array[Byte](0, 0, 0x5e, 0, 0x53, 1)
+    val sent = Bytes(bytes.clone())
+    val read = MAC.of(Slice.of(bytes))
+    java.util.Arrays.fill(bytes, 0xff.toByte)
+    assertEquals(read.map(_.value), Right("00-00-5E-00-53-01"))
+    assertEquals(read.map(_.octets), Right(sent))
+
   test("an interface's octets read back as the address, and one address read twice gives equal octets"):
     Vector("00-00-5E-00-53-01", "FF-FF-FF-FF-FF-FF", "00-00-00-00-00-00", "01-00-5E-90-10-00").foreach { text =>
       val m = MAC.parse(text).fold(e => fail(e.getMessage), identity)

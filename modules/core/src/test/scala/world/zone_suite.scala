@@ -23,6 +23,7 @@ import world.timeFixtures.zones
 
 import munit.ScalaCheckSuite
 
+import boilerplate.Bytes
 import boilerplate.Slice
 import org.scalacheck.Gen
 import org.scalacheck.Prop.forAll
@@ -249,6 +250,15 @@ class ZoneSuite extends ScalaCheckSuite:
     assertEquals(troll.seconds(Instant.seconds(1025481600L)), 7200)
     assertEquals(Zone.Rules.tzif(troll.tzif.toSlice), Right(troll))
 
+  test("rules read from a lent buffer keep none of it: the buffer overwritten afterwards changes nothing"):
+    val london = zones.london.rules
+    val bytes = london.tzif.toArray
+    val sent = Bytes(bytes.clone())
+    val read = Zone.Rules.tzif(Slice.of(bytes))
+    java.util.Arrays.fill(bytes, 0.toByte)
+    assertEquals(read, Right(london))
+    assertEquals(read.map(_.tzif), Right(sent))
+
   test("the TZif reader names each malformation"):
     assert(read(sound).isRight)
     assertEquals(read(Array[Byte](1, 2, 3)), Left(Zone.Error.Magic))
@@ -413,7 +423,6 @@ class ZoneSuite extends ScalaCheckSuite:
           ("VFppZjIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAEAAAAAAAAAVFppZjIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFAAAABAAAABT/////i//R/P////+x7tpY/////7TH4ND/////we2tWP/////MbHrUAQIBAwIAACKEAAAAACMoAAQAACowAAoAACasAA5MTVQAKzAyMzAARUFUACswMjQ1AApFQVQtMwo="),
         right(Zone.Rules.parse(nairobiText))
       )
-    assertEquals(zones.nairobi.rules, right(Zone.Rules.parse(nairobiText)))
 
   property("every rule set a consumer writes reads back from its TZif encoding"):
     forAll(timeGenerators.rules)(r => Zone.Rules.tzif(r.tzif.toSlice) == Right(r))

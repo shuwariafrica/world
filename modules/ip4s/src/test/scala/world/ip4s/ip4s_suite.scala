@@ -32,6 +32,7 @@ import world.net.network
 import munit.FunSuite
 
 import boilerplate.Bytes
+import boilerplate.ErrorTest
 import boilerplate.Slice
 import com.comcast.ip4s as i4
 
@@ -140,6 +141,22 @@ class IP4sSuite extends FunSuite:
       val m = ok(MAC.of(Slice.of(Array.fill[Byte](6)(rng.nextInt(256).toByte))))
       assertEquals(MAC.parse(m.toIp4s.toString), Right(m), m.value)
     }
+
+  test("the conversions' refusals are one root of their own, catching neither world-net's refusals nor caught by them"):
+    val own = summon[ErrorTest[IP4S.Error]]
+    val nets: Vector[(ErrorTest[?], Throwable)] = Vector
+      (
+        (summon[ErrorTest[IP.Error]], IP.Error.Zoned(0)),
+        (summon[ErrorTest[Scope.Error]], Scope.Error.Zero),
+        (summon[ErrorTest[Scoped.Error]], Scoped.Error.Global),
+        (summon[ErrorTest[Domain.Error]], Domain.Error.Empty),
+        (summon[ErrorTest[Network.Error]], Network.Error.Length)
+      )
+    Vector(IP4S.Error.Absolute, IP4S.Error.Zoned).foreach { arm =>
+      assert(own.test(arm), arm.getMessage)
+      nets.foreach((test, _) => assert(!test.test(arm), arm.getMessage))
+    }
+    nets.foreach((_, arm) => assert(!own.test(arm), arm.getMessage))
 
   test("the module's refusals sit under IP4S, so its members leave java.lang.Error unshadowed"):
     // This suite's package is world.ip4s, so every member is in scope as under `import world.ip4s.*`.

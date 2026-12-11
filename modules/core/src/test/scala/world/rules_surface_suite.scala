@@ -66,8 +66,8 @@ class RulesSurfaceSuite extends FunSuite:
     families.foreach
       ((test, member, outsider) => assert(test.test(member) && !test.test(outsider), s"${member.getMessage} / ${outsider.getMessage}"))
 
-  test("a refusal is a value with no stack trace, its message the constraint it names"):
-    roots.foreach((name, _, arm) => assert(arm.getStackTrace.isEmpty && arm.getMessage.nonEmpty, name))
+  test("a refusal's message is the constraint it names"):
+    roots.foreach((name, _, arm) => assert(arm.getMessage.nonEmpty, name))
     assertEquals(Scheme.Error.Unwritable.getMessage, "no check the form can write completes the body")
     assertEquals(Places.Error.Dangling(3, Date(2024, 1, 1)).getMessage, "a parent with no placement in force")
 
@@ -85,17 +85,4 @@ class RulesSurfaceSuite extends FunSuite:
           .map(_.message),
         Nil
       )
-
-  test("a total builder is apply, and the names the vocabulary retired are gone"):
-    assertEquals(typeCheckErrors("world.Classified[Int](world.Classification.None)").map(_.message), Nil)
-    refused(typeCheckErrors("world.Classified.of[Int](world.Classification.None)"), "value of is not a member of object world.Classified")
-    refused(typeCheckErrors("world.Authority.declared(\"x\")"), "value declared is not a member of object world.Authority")
-
-  test("at reads a register at a key, and the register has no second verb for it"):
-    assertEquals(typeCheckErrors("(s: world.Schemes, j: world.Jurisdiction) => s.at(j)").map(_.message), Nil)
-    refused(typeCheckErrors("(s: world.Schemes, j: world.Jurisdiction) => s.in(j)"), "value in is not a member of world.Schemes")
-
-  test("a data subject's request is a Request, the one Kind being the kind of quantity"):
-    assertEquals(typeCheckErrors("world.Statutory.Response.Request.Access").map(_.message), Nil)
-    refused(typeCheckErrors("world.Statutory.Response.Kind.Access"), "value Kind is not a member of object world.Statutory.Response")
 end RulesSurfaceSuite

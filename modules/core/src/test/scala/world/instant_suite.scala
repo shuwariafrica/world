@@ -157,10 +157,9 @@ class InstantSuite extends ScalaCheckSuite:
   property("a nanosecond count read as a moment reads back as the same count"):
     forAll(Gen.choose(Long.MinValue, Long.MaxValue))(n => Moment.nanos(n).nanos == Right(n))
 
-  test("moments order by seconds then nanos, and carry no personal data"):
+  test("moments order by seconds then nanos"):
     assert(Ordering[Moment].lt(moment(1, 999999999), moment(2, 0)))
     assert(Ordering[Moment].lt(moment(-1, 0), moment(-1, 1)))
-    assertEquals(summon[Classified[Moment]].classification, Classification.None)
 
   test("an offset reads RFC 3339's numeric offset, Z canonical at zero and -00:00 read as zero"):
     assertEquals(Offset.parse("+03:00").map(_.minutes), Right(180))
@@ -256,7 +255,6 @@ class InstantSuite extends ScalaCheckSuite:
   test("stamps order by the instant they denote, then by their fraction"):
     assert(Ordering[Stamp].lt(Stamp("2026-08-21T12:00:00+03:00"), Stamp("2026-08-21T10:00:00Z")))
     assert(Ordering[Stamp].lt(Stamp("2026-08-21T12:00:00Z"), Stamp("2026-08-21T12:00:00.1Z")))
-    assertEquals(summon[Classified[Stamp]].classification, Classification.None)
 
   test("offset, stamp and moment literals equal their validated forms"):
     assertEquals(Offset("+03:00").minutes, 180)

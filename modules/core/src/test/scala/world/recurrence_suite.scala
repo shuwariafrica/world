@@ -88,6 +88,21 @@ class RecurrenceSuite extends ScalaCheckSuite:
         Right(Vector(Date(2026, 7, 21), Date(2026, 7, 23), Date(2026, 7, 28), Date(2026, 7, 30), Date(2026, 8, 4)))
       )
 
+  test("a fortnightly rule counts its weeks from the anchor's own day"):
+    // 22 January 2026 is a Thursday.
+    assertEquals
+      (
+        recurrence(Date(2026, 1, 22), Recurrence.Rule.Weekly(2, EnumSet(Weekday.Thursday)), Recurrence.Until.Count(3)).occurrences
+          (year2026),
+        Right(Vector(Date(2026, 1, 22), Date(2026, 2, 5), Date(2026, 2, 19)))
+      )
+
+  test("a standing order on the 31st under a consumer's last-business-day policy is undecided past its holiday list"):
+    // The list runs to the end of 2026: April 2026 lands on its last business day, February 2027 cannot be placed.
+    val order = monthly(Recurrence.Day.Fixed(31, timeFixtures.LastBusiness), Date(2026, 1, 31))
+    assertEquals(order.occurrences(Interval("2026-04-01/2026-04-30")), Right(Vector(Date(2026, 4, 30))))
+    assertEquals(order.occurrences(Interval("2026-01-01/2027-03-31")), Left(Overflow.Error.Undecided(Date(2027, 2, 26))))
+
   test("a count of occurrences counts from the anchor, whatever interval is asked about"):
     assertEquals
       (

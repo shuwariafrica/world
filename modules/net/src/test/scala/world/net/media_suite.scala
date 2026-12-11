@@ -54,9 +54,30 @@ class MediaTypeSuite extends FunSuite:
     assertEquals(MediaType.JSON.suffix, None)
     assertEquals(MediaType.parse("text/html;charset=utf-8").map(_.essence), Right(MediaType.HTML))
 
-  test("the registered constants read back as themselves"):
-    Vector(MediaType.JSON, MediaType.FormURLEncoded, MediaType.FormData, MediaType.MessagePack, MediaType.Octets, MediaType.PDF)
-      .foreach(c => assertEquals(MediaType.parse(c.value), Right(c)))
+  test("the sixteen registered constants are their types and read back as themselves"):
+    val registered = Vector
+      (
+        MediaType.JSON -> "application/json",
+        MediaType.ProblemJSON -> "application/problem+json",
+        MediaType.Text -> "text/plain",
+        MediaType.HTML -> "text/html",
+        MediaType.CSS -> "text/css",
+        MediaType.CSV -> "text/csv",
+        MediaType.JavaScript -> "text/javascript",
+        MediaType.XML -> "application/xml",
+        MediaType.FormURLEncoded -> "application/x-www-form-urlencoded",
+        MediaType.FormData -> "multipart/form-data",
+        MediaType.Octets -> "application/octet-stream",
+        MediaType.MessagePack -> "application/vnd.msgpack",
+        MediaType.PDF -> "application/pdf",
+        MediaType.PNG -> "image/png",
+        MediaType.JPEG -> "image/jpeg",
+        MediaType.SVG -> "image/svg+xml"
+      )
+    registered.foreach { (c, text) =>
+      assertEquals(c.value, text)
+      assertEquals(MediaType.parse(text), Right(c))
+    }
 
   test("an unregistered type a server sends is a literal, read while compiling"):
     assertEquals(MediaType("text/event-stream").value, "text/event-stream")

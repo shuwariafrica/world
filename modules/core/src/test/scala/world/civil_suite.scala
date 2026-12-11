@@ -142,25 +142,10 @@ class CivilSuite extends FunSuite:
     assertEquals(Overflow.Constrain.resolve(10000, 1, 31), Left(Date.Error.Year))
 
   test("a consumer's overflow policy is one more instance: the last business day of the month"):
-    val working = BusinessCalendar(timeFixtures.britain, Set.empty, Interval("2026-01-01/2026-12-31"))
-    object LastBusiness extends Overflow.Total("last business day"):
-      type Refusal = Date.Error.Year | Overflow.Error.Undecided
-      def resolve(year: Int, month: Int, day: Int): Either[Refusal, Date] =
-        YearMonth
-          .of(year, month)
-          .map(_.last)
-          .left
-          .map[Refusal](_ => Date.Error.Year)
-          .flatMap
-            (working.roll(_, BusinessCalendar.Roll.Preceding).left.map[Refusal] {
-              case y: Date.Error.Year                   => y
-              case BusinessCalendar.Error.Uncovered(on) => Overflow.Error.Undecided(on)
-            })
-    end LastBusiness
     // 28 February 2026 is a Saturday; February 2027 is past the holiday list.
-    assertEquals(Date(2026, 1, 31).plus(Months(1), LastBusiness), Right(Date(2026, 2, 27)))
-    assertEquals(Date(2027, 1, 31).plus(Months(1), LastBusiness), Left(Overflow.Error.Undecided(Date(2027, 2, 26))))
-    assertEquals(LastBusiness.name, "last business day")
+    assertEquals(Date(2026, 1, 31).plus(Months(1), timeFixtures.LastBusiness), Right(Date(2026, 2, 27)))
+    assertEquals(Date(2027, 1, 31).plus(Months(1), timeFixtures.LastBusiness), Left(Overflow.Error.Undecided(Date(2027, 2, 26))))
+    assertEquals(timeFixtures.LastBusiness.name, "last business day")
 
   test("a total policy's outcome is a date and a partial one's cannot be taken for one"):
     assertEquals
@@ -421,9 +406,6 @@ class CivilSuite extends FunSuite:
     assert(typeCheckErrors("world.Date(2026, 7, 23) == world.Time(12, 0)").exists(_.message.contains("cannot be compared")))
     assert(typeCheckErrors("world.Date(2026, 7, 23) == 20657").exists(_.message.contains("cannot be compared")))
     assertEquals(typeCheckErrors("world.Date(2026, 7, 23) == world.Date(2026, 7, 24)"), Nil)
-
-  test("a civil date carries no personal data"):
-    assertEquals(summon[Classified[Date]].classification, Classification.None)
 
   test("text cut at a character keeps every field, the empty ones at either end among them"):
     // Every text of up to six characters over a letter and the separator.

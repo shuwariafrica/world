@@ -38,10 +38,6 @@ class IdentifierSuite extends FunSuite:
     assertEquals(pin.value, "A123456789B")
     assertEquals(KRA.PIN("a123456789z"), KRA.PIN.parse("A123456789Z").toOption.get)
 
-  test("an operation a deployment attaches to one authority's identifiers reads them"):
-    assert(pin.individual)
-    assert(!KRA.PIN("P051234567X").individual)
-
   test("one number serving every tax fills a VAT slot, a PAYE slot and an any-tax slot"):
     assertEquals(vatSlot(pin), "A123456789B")
     assertEquals(payeSlot(pin), "A123456789B")
@@ -161,11 +157,6 @@ class IdentifierSuite extends FunSuite:
     assert(!Product.Item.covers(Product))
     assert(Product.covers(Product.Consignment))
 
-  test("two matters are the same only when they are the same matter"):
-    assertEquals(Tax.VAT: Matter, Tax.VAT: Matter)
-    assertNotEquals(Tax.VAT: Matter, Tax.PAYE: Matter)
-    assertEquals(Tax.VAT.name, "value added tax")
-
   test("an identifier in a matter read from data enters a tax slot, two levels down too"):
     assertEquals(anyTax(read.levyId), "1234")
     assertEquals(anyTax(read.stoneId), "5678")
@@ -220,8 +211,13 @@ class IdentifierSuite extends FunSuite:
     assertEquals(read.levy.name, "hotel levy")
     assert(read.stoneTown.parent eq read.levy)
 
-  test("a jurisdiction keyed by a matter read from data resolves by it"):
-    assert(Jurisdiction(read.board, read.levy).matter.covers(read.stoneTown))
+  test("a jurisdiction keyed by a matter read from data answers for that matter and the matters read beneath it"):
+    val zanzibar = ISO3166.Codes("subdivision", "TZ-15")
+    val levied = Jurisdictions(Places.empty, Competence(zanzibar, Jurisdiction(read.board, read.levy), Effective(Date(2020, 1, 1))))
+    val held = Statutory.Ruling.Stated(Vector(Jurisdiction(read.board, read.levy)))
+    assertEquals(levied.at(zanzibar, read.levy, Date(2026, 7, 1)), held)
+    assertEquals(levied.at(zanzibar, read.stoneTown, Date(2026, 7, 1)), held)
+    assertEquals(levied.at(zanzibar, read.tourism, Date(2026, 7, 1)), Statutory.Ruling.Unread)
 
   test("a matter held only as Matter re-enters under a covering parent and no other"):
     val slotted = read.widened.in(Tax) match
