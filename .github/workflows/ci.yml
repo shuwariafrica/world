@@ -120,6 +120,8 @@ jobs:
           - target: windows-aarch64
             runner: windows-11-vs2026-arm
             vsarch: arm64
+            # Temurin publishes no JDK 25 for Windows on Arm.
+            distribution: microsoft
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     steps:
@@ -131,7 +133,7 @@ jobs:
       - name: Setup Java ${{ env.JDK_RELEASE }}
         uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
         with:
-          distribution: temurin
+          distribution: ${{ matrix.distribution || 'temurin' }}
           java-version: ${{ env.JDK_RELEASE }}
 
       # Git for Windows 2.56.1 ships no unzip, which setup-sbt runs when its cache is cold.
