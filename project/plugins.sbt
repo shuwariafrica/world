@@ -5,7 +5,7 @@ addSbtPlugin("com.github.sbt" % "sbt-pgp" % "2.4.0")
 addSbtPlugin("africa.shuwari.sbt" % "sbt-shuwari" % "0.17.0")
 
 addSbtPlugin("org.scala-js" % "sbt-scalajs" % "1.23.0")
-addSbtPlugin("africa.shuwari" % "sbt-snx" % "0.5.1")
+addSbtPlugin("africa.shuwari" % "sbt-snx" % "0.5.2")
 
 addSbtPlugin("ch.epfl.scala" % "sbt-scalafix" % "0.14.10")
 addSbtPlugin("com.github.sbt" % "sbt-unidoc" % "0.6.1")
