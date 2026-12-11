@@ -11,14 +11,17 @@
     {
       "name": "unicode-ucd",
       "authority": "Unicode Consortium",
-      "content": "White_Space, the Cc and Cf general categories and the noncharacters, which bound a place code's open level form, the simple case folding (CaseFolding.txt, statuses C and S) a place's spelling folds by, and Default_Ignorable_Code_Point (PropList.txt and DerivedGeneralCategory.txt), the characters a name may neither begin nor end with",
+      "content": "White_Space, the Cc and Cf general categories and the noncharacters, which bound a place code's open level form, the simple case folding (CaseFolding.txt, statuses C and S) a place's spelling folds by, Default_Ignorable_Code_Point (PropList.txt and DerivedGeneralCategory.txt), the characters a name may neither begin nor end with, and the variation sequences (StandardizedVariants.txt, emoji-variation-sequences.txt, PropList.txt's Unified_Ideograph) and RGI emoji tag sequences (emoji-sequences.txt) a name may end in",
       "pinned": {
         "version": "18.0.0",
         "published": "2026-09-16",
         "sha256": {
           "CaseFolding.txt": "a004797658a457bec4dc11683e39f69249ea3b595b752dbea6721c4c9f587b0d",
           "PropList.txt": "f438f532e8737bb8a2702126cdf9c4af5e357c58c7acf9d9eb2fc7c1a1d955d6",
-          "DerivedGeneralCategory.txt": "d6b151d2d40ee9b1876d26f417980f45ffae47b6055ccf7203cb31f07a030f94"
+          "DerivedGeneralCategory.txt": "d6b151d2d40ee9b1876d26f417980f45ffae47b6055ccf7203cb31f07a030f94",
+          "StandardizedVariants.txt": "c7ae634a7e2bb0932258548a1e81df984fbb38e30cecf4269391d6a4f94581ac",
+          "emoji-variation-sequences.txt": "ff1707564aa1f1b2fcf4ec92d609d4cb26940bc0d4dcf07f5328ad6879e84da3",
+          "emoji-sequences.txt": "1823dce71f3dd9cb0ad1976797baee4ffbdc1909756f43af8ce4c57f732843a4"
         }
       },
       "check": {

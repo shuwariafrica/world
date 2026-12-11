@@ -33,14 +33,20 @@ https://www.unicode.org/license.txt
 Embedded (world-core): the White_Space property, the Cc and Cf general
 categories and the noncharacter code points of the Basic Multilingual Plane, as
 the character ranges a place code's open level form refuses; the simple case
-folding (CaseFolding.txt, statuses C and S) a place's spelling folds by; and
+folding (CaseFolding.txt, statuses C and S) a place's spelling folds by;
 Default_Ignorable_Code_Point, derived from PropList.txt and the Cf general
 category of DerivedGeneralCategory.txt, as the characters a name may neither
-begin nor end with.
+begin nor end with; and the sequences a name may end in after the character
+they modify: the variation sequences of StandardizedVariants.txt and
+emoji-variation-sequences.txt, an ideographic variation selector after a
+Unified_Ideograph of PropList.txt, and the RGI emoji tag sequences of
+emoji-sequences.txt.
 
-Redistributed (repository): data/unicode/18.0.0/CaseFolding.txt, PropList.txt
-and DerivedGeneralCategory.txt, as published, from which world-core's case
-folding table and its table of characters that show as nothing are generated.
+Redistributed (repository): data/unicode/18.0.0/CaseFolding.txt, PropList.txt,
+DerivedGeneralCategory.txt, StandardizedVariants.txt,
+emoji-variation-sequences.txt and emoji-sequences.txt, as published, from which
+world-core's case folding table and its table of characters that show as
+nothing are generated.
 
 ================================================================================
 

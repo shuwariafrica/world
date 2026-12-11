@@ -108,6 +108,41 @@ class ClassificationSuite extends FunSuite:
       )
     closed.foreach(name => assertEquals(Category.of(name).map(_.name), Right(name), name))
 
+  // Each case reads a name through the category door; `name` is accepted where it is read back whole.
+  private def accepted(name: String): Unit = assertEquals(Category.of(name).map(_.name), Right(name), name)
+  private def refused(name: String): Unit = assertEquals(Category.of(name), Left(Category.Error.Name), name)
+
+  test("a closing character hides nothing before it and closes nothing alone"):
+    refused("health\u200B\uFE0F")
+    refused("\uFE0F")
+    refused("\uDB40\uDC7F")
+    refused("health\uDB40\uDC7F")
+    accepted("caring \u2764\uFE0F")
+
+  // A Latin letter has no emoji or standardized variant, and an ideographic variation selector varies only a unified
+  // ideograph; a Mongolian free variation selector closes the form StandardizedVariants.txt lists for its letter.
+  test("a variation selector closes only a sequence Unicode defines"):
+    refused("Acme\uFE0F")
+    refused("tribe a\uDB40\uDD00")
+    refused("\u2764\uFE0F\uFE0F")
+    accepted("tribe \u845B\uDB40\uDD00")
+    accepted("tribe \u1820\u180B")
+
+  // The black flag's tag sequences spell England, Scotland and Wales alone among the RGI emoji.
+  test("tag characters close only an RGI emoji tag sequence after its base"):
+    refused("\uD83C\uDFF4\uDB40\uDC75\uDB40\uDC73\uDB40\uDC63\uDB40\uDC61\uDB40\uDC7F")
+    refused("A\uDB40\uDC67\uDB40\uDC62\uDB40\uDC73\uDB40\uDC63\uDB40\uDC74\uDB40\uDC7F")
+    refused("\uD83C\uDFF4\uDB40\uDC7F")
+    accepted("\uD83C\uDFF4\uDB40\uDC67\uDB40\uDC62\uDB40\uDC77\uDB40\uDC6C\uDB40\uDC73\uDB40\uDC7F")
+
+  test("a name holding a surrogate that pairs with none is refused wherever it stands"):
+    refused("\uD800tribe")
+    refused("tribe\uDC00")
+    refused("tri\uD800be")
+    refused("tri\uDC00be")
+    accepted("\uD83D\uDE00 tribe")
+    accepted("tribe \uD83D\uDE00")
+
   test("the shipped categories carry the names the statutes list them by"):
     assertEquals
       (

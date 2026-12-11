@@ -32,7 +32,9 @@ object UnicodeData:
   def version(root: File): String =
     pinned(root, """"pinned"\s*:\s*\{\s*"version"\s*:\s*"([^"]+)"""", "unicode-ucd version")
 
-  /** The tracked file `name`, at `path` under unicode.org's `ucd/` directory, read and held to its pin. */
+  /** The tracked file at `path` in the version's directory at unicode.org (`ucd/PropList.txt`,
+    * `emoji/emoji-sequences.txt`), read and held to its pin.
+    */
   def read(root: File, path: String): Source =
     val name = path.substring(path.lastIndexOf('/') + 1)
     val pin = version(root)
@@ -42,21 +44,31 @@ object UnicodeData:
     val digest = sha256(bytes)
     val lines = text(bytes)
     val stem = name.stripSuffix(".txt")
-    val found = lines.collectFirst { case s"# $n-$v.txt" if n == stem => v }.getOrElse(sys.error(s"$file: no version line"))
-    if found != pin then sys.error(s"$file is Unicode $found's; data/upstream-pins.json pins $pin")
+    // A file names its version in its first line (`# PropList-18.0.0.txt`) or on a line of its own
+    // (`# Version: 18.0.0`); the emoji sequences give the Unicode version's major and minor (`# Version: 18.0`).
+    val found = lines
+      .collectFirst {
+        case s"# $n-$v.txt" if n == stem => v
+        case s"# Version: $v"            => v.trim
+      }
+      .getOrElse(sys.error(s"$file: no version line"))
+    if found != pin && !(found.count(_ == '.') == 1 && pin.startsWith(s"$found.")) then
+      sys.error(s"$file is Unicode $found's; data/upstream-pins.json pins $pin")
     val sum = pinned(root, s""""${java.util.regex.Pattern.quote(name)}"\\s*:\\s*"([0-9a-f]{64})"""", s"sha256 for $name")
     if digest != sum then sys.error(s"$file has sha256 $digest; data/upstream-pins.json pins $sum")
-    val date = lines.collectFirst { case s"# Date: $d, $_" => d }.getOrElse(sys.error(s"$file: no date line"))
+    val date = lines
+      .collectFirst { case s"# Date: $d" => d.takeWhile(c => c.isDigit || c == '-') }
+      .getOrElse(sys.error(s"$file: no date line"))
     Source(file, found, date, digest, lines)
   end read
 
-  /** The pinned version's file at `path` under unicode.org's `ucd/` directory, for whoever moves the pin; a check
-    * never calls it.
+  /** The pinned version's file at `path` in its directory at unicode.org, for whoever moves the pin; a check never
+    * calls it.
     */
   def download(root: File, path: String): Vector[String] = text(get(version(root), path))
 
-  /** Puts the pinned version's file at `path` under unicode.org's `ucd/` directory in its tracked place, for whoever
-    * moves the pin to review and pin; a check never calls it.
+  /** Puts the pinned version's file at `path` in its directory at unicode.org in its tracked place, for whoever moves
+    * the pin to review and pin; a check never calls it.
     */
   def fetch(root: File, path: String): Fetched =
     val pin = version(root)
@@ -106,7 +118,7 @@ object UnicodeData:
   private def tracked(root: File, version: String, name: String): File = root / "data" / "unicode" / version / name
 
   private def get(version: String, path: String): Array[Byte] =
-    val url = s"https://www.unicode.org/Public/$version/ucd/$path"
+    val url = s"https://www.unicode.org/Public/$version/$path"
     val response = HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create(url)).build(), HttpResponse.BodyHandlers.ofByteArray())
     if response.statusCode != 200 then sys.error(s"unicode.org answered ${response.statusCode} for $url")
     response.body

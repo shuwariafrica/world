@@ -153,11 +153,11 @@ val `world-linked` =
           Linked.Program("linked.all", Linked.Reach.measured(128, 595)),
           Linked.Program("linked.texts", Linked.Reach.measured(221, 1178)),
           Linked.Program("linked.sets", Linked.Reach.measured(250, 1271)),
-          Linked.Program("linked.reads", Linked.Reach.measured(333, 2022)),
+          Linked.Program("linked.reads", Linked.Reach.measured(333, 2025)),
           Linked.Program("linked.zones", Linked.Reach.measured(221, 1520)),
           // A quantity's amount is an exact ratio of two `BigInt`s, so every program over world-quantity
           // links `java.math.BigInteger`; the program holds its paths to the other two refusals.
-          Linked.Program("linked.quantity", Linked.Reach.measured(162, 805), List("java.math.BigInteger"))
+          Linked.Program("linked.quantity", Linked.Reach.measured(162, 808), List("java.math.BigInteger"))
         )
       )
     )

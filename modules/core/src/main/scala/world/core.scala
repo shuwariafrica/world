@@ -163,19 +163,49 @@ end Overflow
 // default locale, diverging under tr/az and across platforms) are barred from them.
 // What a name may not begin or end with, since each makes it read as another name: Unicode's White_Space
 // (PropList, 18.0.0) - the no-break and ideographic spaces among them - the ISO controls, and the characters
-// that show as nothing (`invisible`). A variation selector or a cancel tag may end a name: it closes the
-// emoji's, ideograph's or Mongolian form's sequence before it.
+// that show as nothing (`invisible`). A name may end in one sequence Unicode defines to close with such
+// characters, after the visible character it modifies: a variation sequence or an RGI emoji tag sequence.
 private[world] object spaces:
   def white(c: Char): Boolean =
     (c >= '\u0009' && c <= '\u000D') || c == ' ' || c == '\u0085' || c == '\u00A0' || c == '\u1680'
       || (c >= '\u2000' && c <= '\u200A') || c == '\u2028' || c == '\u2029' || c == '\u202F' || c == '\u205F' || c == '\u3000'
 
-  // Empty, or beginning or ending, by code point, with one of them.
+  // Empty, holding a surrogate that pairs with none, or beginning or ending, by code point, with one of them: its end
+  // read before the one closing sequence it may end in.
   def padded(s: String): Boolean =
-    s.isEmpty || {
-      val last = s.codePointBefore(s.length)
-      edge(s.codePointAt(0)) || (edge(last) && !invisible.closes(last))
+    s.isEmpty || unpaired(s, 0) || edge(s.codePointAt(0)) || {
+      val end = closed(s)
+      end == 0 || edge(s.codePointBefore(end))
     }
+
+  // Where the text ends before the one closing sequence it ends with, or its length where it ends with none: an RGI
+  // emoji tag sequence's tag characters and cancel tag after its base, or a variation selector after a base Unicode
+  // defines that variation sequence for.
+  private def closed(s: String): Int =
+    val last = s.codePointBefore(s.length)
+    val start = s.length - Character.charCount(last)
+    // From `k` back over the tag characters, gathering the letters and digits they tag.
+    @scala.annotation.tailrec
+    def tagged(k: Int, spec: List[Char]): Int =
+      if k > 0 && tag(s.codePointBefore(k)) then tagged(k - 2, (s.codePointBefore(k) - 0xe0000).toChar :: spec)
+      else if spec.nonEmpty && k > 0 && s.codePointBefore(k) == invisible.tagBase && invisible.tags(spec.mkString) then k
+      else s.length
+    if last == 0xe007f then tagged(start, Nil)
+    else if start > 0 && invisible.varies(s.codePointBefore(start), last) then start
+    else s.length
+  end closed
+
+  private def tag(cp: Int): Boolean = cp >= 0xe0020 && cp <= 0xe007e
+
+  // Whether a surrogate stands alone at or after `i`: a high one with no low one after it, or a low one with no high
+  // one before.
+  @scala.annotation.tailrec
+  private def unpaired(s: String, i: Int): Boolean =
+    if i >= s.length then false
+    else if Character.isHighSurrogate(s.charAt(i)) then
+      if i + 1 < s.length && Character.isLowSurrogate(s.charAt(i + 1)) then unpaired(s, i + 2) else true
+    else if Character.isLowSurrogate(s.charAt(i)) then true
+    else unpaired(s, i + 1)
 
   private def edge(cp: Int): Boolean =
     (cp <= 0xffff && white(cp.toChar)) || Character.isISOControl(cp) || invisible.ignorable(cp)

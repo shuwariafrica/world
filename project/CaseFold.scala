@@ -13,7 +13,7 @@ object CaseFold:
   val caseFold = inputKey[Unit]("Write world-core's case folding table from the pinned CaseFolding.txt.")
   val caseFoldCheck = taskKey[Unit]("Fail where world-core's case folding table is not the pinned CaseFolding.txt's.")
 
-  private val source = "CaseFolding.txt"
+  private val source = "ucd/CaseFolding.txt"
 
   def settings: List[Setting[?]] = List(
     caseFold := {
