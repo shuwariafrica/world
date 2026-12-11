@@ -1,10 +1,10 @@
-import sbt._
-import sbt.Keys._
+import sbt.*
+import sbt.Keys.*
 import sbtunidoc.ScalaUnidocPlugin
-import sbtunidoc.ScalaUnidocPlugin.autoImport._
-import sbtunidoc.BaseUnidocPlugin.autoImport._
+import sbtunidoc.ScalaUnidocPlugin.autoImport.*
+import sbtunidoc.BaseUnidocPlugin.autoImport.*
 import mdoc.MdocPlugin
-import mdoc.MdocPlugin.autoImport._
+import mdoc.MdocPlugin.autoImport.*
 
 /** Plugin for managing Scaladoc/Unidoc settings for the `world` project. Must
   * be manually enabled on the root project to keep documentation settings
@@ -26,7 +26,7 @@ object WorldUnidocPlugin extends AutoPlugin:
     val generateUnidoc = taskKey[File]("Generate unified API documentation with static site")
     val preprocessDocs = taskKey[File]("Preprocess documentation with mdoc and copy assets")
 
-  import autoImport._
+  import autoImport.*
 
   // All generated artefacts are derived from this docs project's own scope, so they
   // land under its project-scoped `target` (e.g. target/out/jvm/scala-<ver>/world-site).
@@ -79,18 +79,16 @@ object WorldUnidocPlugin extends AutoPlugin:
 
       // Copy files
       filesToCopy.foreach { case (src, dest) =>
-        if (src.exists()) {
+        if src.exists() then
           IO.copyFile(src, dest)
           log.info(s"Copied ${src.getName} to mdoc output")
-        }
       }
 
       // Copy directories
       dirsToCopy.foreach { case (src, dest) =>
-        if (src.exists()) {
+        if src.exists() then
           IO.copyDirectory(src, dest)
           log.info(s"Copied ${src.getName}/ to mdoc output")
-        }
       }
 
       mdocOutputRoot
@@ -131,13 +129,11 @@ object WorldUnidocPlugin extends AutoPlugin:
         // The snippet compiler stays off: enabling it requires sc:nocompile markers on all prose.
       )
 
-      val rootContentOption = if (rootContent.exists()) {
-        Seq("-doc-root-content", rootContent.getAbsolutePath)
-      } else Seq.empty
+      val rootContentOption = if rootContent.exists() then Seq("-doc-root-content", rootContent.getAbsolutePath)
+      else Seq.empty
 
-      val logoOption = if (logo.exists()) {
-        Seq("-project-logo", logo.getAbsolutePath)
-      } else Seq.empty
+      val logoOption = if logo.exists() then Seq("-project-logo", logo.getAbsolutePath)
+      else Seq.empty
 
       val footerOption = Seq("-project-footer", footer)
 
@@ -162,7 +158,7 @@ object WorldUnidocPlugin extends AutoPlugin:
 
       // Assemble into this project's own scala-version-agnostic site directory
       val siteDir = documentationSite.value
-      if (siteDir.exists()) IO.delete(siteDir)
+      if siteDir.exists() then IO.delete(siteDir)
       IO.copyDirectory(mainDocDir, siteDir)
       log.info(s"Copied unified documentation to: ${siteDir.getAbsolutePath}")
 

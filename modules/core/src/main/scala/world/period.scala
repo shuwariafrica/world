@@ -17,61 +17,114 @@ package world
 
 import scala.annotation.targetName
 
-/** A count of calendar days. It is a count of units and not a duration - which is
-  * why adding one can fail and why the month-class periods take a policy - and it
-  * may be negative, since subtracting is adding a negative count. Instances via
-  * [[Days$ Days]].
+import boilerplate.TypedError
+
+/** Civil-period operands for calendar arithmetic: counts of calendar units, not durations - a
+  * month has no fixed length, so month-class addition names its [[Overflow]] policy at the call
+  * site. Values may be negative; a sum, difference or negation of counts that would leave the
+  * `Int` range is a typed `Range` refusal. The exact units add to a date with the symbols; the
+  * irregular ones take the verb `plus` with their policy, so the operand's type selects the
+  * arithmetic and requires the policy exactly where one is needed.
   */
 opaque type Days = Int
 
-/** Construction and the count for [[Days]]. */
+/** Construction, the count and the closed algebra for [[Days]]. */
 object Days:
-  def apply(value: Int): Days = value
+  /** Why a count could not be formed. */
+  sealed abstract class Error(message: String) extends TypedError(message, None)
 
-  extension (d: Days) @targetName("daysValue") def value: Int = d
+  object Error:
+    /** The result would leave the `Int` range. */
+    case object Range extends Error("a count beyond the Int range")
+    type Range = Range.type
 
-  given CanEqual[Days, Days] = CanEqual.derived
-  given Ordering[Days] = Ordering.Int.on(identity)
+  def apply(count: Int): Days = count
+  private def exact(n: Long): Either[Error.Range, Days] =
+    if n >= Int.MinValue && n <= Int.MaxValue then Right(n.toInt) else Left(Error.Range)
+  extension (d: Days)
+    /** The count of days - the argument `Days(n)` reconstructs it from. */
+    @targetName("daysValue") def value: Int = d
+    @targetName("daysPlus") def +(o: Days): Either[Error.Range, Days] = exact(d.toLong + o)
+    @targetName("daysMinus") def -(o: Days): Either[Error.Range, Days] = exact(d.toLong - o)
+    @targetName("daysNegated") def unary_- : Either[Error.Range, Days] = exact(-d.toLong)
+  given equality: CanEqual[Days, Days] = CanEqual.derived
+  given ordering: Ordering[Days] = Ordering.Int.on(identity)
+end Days
 
-/** A count of whole weeks, each exactly seven days, so adding one is exact.
-  * Instances via [[Weeks$ Weeks]].
-  */
+/** Whole weeks: exactly seven days each, so week arithmetic is exact. */
 opaque type Weeks = Int
 
-/** Construction and the count for [[Weeks]]. */
+/** Construction, the count and the closed algebra for [[Weeks]]. */
 object Weeks:
-  def apply(value: Int): Weeks = value
+  /** Why a count could not be formed. */
+  sealed abstract class Error(message: String) extends TypedError(message, None)
 
-  extension (w: Weeks) @targetName("weeksValue") def value: Int = w
+  object Error:
+    /** The result would leave the `Int` range. */
+    case object Range extends Error("a count beyond the Int range")
+    type Range = Range.type
 
-  given CanEqual[Weeks, Weeks] = CanEqual.derived
-  given Ordering[Weeks] = Ordering.Int.on(identity)
+  def apply(count: Int): Weeks = count
+  private def exact(n: Long): Either[Error.Range, Weeks] =
+    if n >= Int.MinValue && n <= Int.MaxValue then Right(n.toInt) else Left(Error.Range)
+  extension (w: Weeks)
+    /** The count of weeks - the argument `Weeks(n)` reconstructs it from. */
+    @targetName("weeksValue") def value: Int = w
+    @targetName("weeksPlus") def +(o: Weeks): Either[Error.Range, Weeks] = exact(w.toLong + o)
+    @targetName("weeksMinus") def -(o: Weeks): Either[Error.Range, Weeks] = exact(w.toLong - o)
+    @targetName("weeksNegated") def unary_- : Either[Error.Range, Weeks] = exact(-w.toLong)
+  given equality: CanEqual[Weeks, Weeks] = CanEqual.derived
+  given ordering: Ordering[Weeks] = Ordering.Int.on(identity)
+end Weeks
 
-/** A count of calendar months. Months are of different lengths, so adding one to a
-  * date can land on a day that month does not have, and every such addition names
-  * its [[Overflow]] policy. Instances via [[Months$ Months]].
-  */
+/** Calendar months - irregular, so additions carry an [[Overflow]] policy. */
 opaque type Months = Int
 
-/** Construction and the count for [[Months]]. */
+/** Construction, the count and the closed algebra for [[Months]]. */
 object Months:
-  def apply(value: Int): Months = value
+  /** Why a count could not be formed. */
+  sealed abstract class Error(message: String) extends TypedError(message, None)
 
-  extension (m: Months) @targetName("monthsValue") def value: Int = m
+  object Error:
+    /** The result would leave the `Int` range. */
+    case object Range extends Error("a count beyond the Int range")
+    type Range = Range.type
 
-  given CanEqual[Months, Months] = CanEqual.derived
-  given Ordering[Months] = Ordering.Int.on(identity)
+  def apply(count: Int): Months = count
+  private def exact(n: Long): Either[Error.Range, Months] =
+    if n >= Int.MinValue && n <= Int.MaxValue then Right(n.toInt) else Left(Error.Range)
+  extension (m: Months)
+    /** The count of months - the argument `Months(n)` reconstructs it from. */
+    @targetName("monthsValue") def value: Int = m
+    @targetName("monthsPlus") def +(o: Months): Either[Error.Range, Months] = exact(m.toLong + o)
+    @targetName("monthsMinus") def -(o: Months): Either[Error.Range, Months] = exact(m.toLong - o)
+    @targetName("monthsNegated") def unary_- : Either[Error.Range, Months] = exact(-m.toLong)
+  given equality: CanEqual[Months, Months] = CanEqual.derived
+  given ordering: Ordering[Months] = Ordering.Int.on(identity)
+end Months
 
-/** A count of calendar years, each exactly twelve months, so adding one carries the
-  * same [[Overflow]] policy months do. Instances via [[Years$ Years]].
-  */
+/** Calendar years: exactly twelve months each, sharing the month policy. */
 opaque type Years = Int
 
-/** Construction and the count for [[Years]]. */
+/** Construction, the count and the closed algebra for [[Years]]. */
 object Years:
-  def apply(value: Int): Years = value
+  /** Why a count could not be formed. */
+  sealed abstract class Error(message: String) extends TypedError(message, None)
 
-  extension (y: Years) @targetName("yearsValue") def value: Int = y
+  object Error:
+    /** The result would leave the `Int` range. */
+    case object Range extends Error("a count beyond the Int range")
+    type Range = Range.type
 
-  given CanEqual[Years, Years] = CanEqual.derived
-  given Ordering[Years] = Ordering.Int.on(identity)
+  def apply(count: Int): Years = count
+  private def exact(n: Long): Either[Error.Range, Years] =
+    if n >= Int.MinValue && n <= Int.MaxValue then Right(n.toInt) else Left(Error.Range)
+  extension (y: Years)
+    /** The count of years - the argument `Years(n)` reconstructs it from. */
+    @targetName("yearsValue") def value: Int = y
+    @targetName("yearsPlus") def +(o: Years): Either[Error.Range, Years] = exact(y.toLong + o)
+    @targetName("yearsMinus") def -(o: Years): Either[Error.Range, Years] = exact(y.toLong - o)
+    @targetName("yearsNegated") def unary_- : Either[Error.Range, Years] = exact(-y.toLong)
+  given equality: CanEqual[Years, Years] = CanEqual.derived
+  given ordering: Ordering[Years] = Ordering.Int.on(identity)
+end Years

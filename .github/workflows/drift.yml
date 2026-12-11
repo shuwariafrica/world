@@ -3,7 +3,7 @@ name: drift
 on:
   workflow_dispatch:
   schedule:
-    # Weekly: libphonenumber releases roughly fortnightly and is the fastest-moving pin.
+    # Weekly: the IANA registries change on assignment, with no release schedule to watch for.
     - cron: "0 6 * * 1"
 
 concurrency:

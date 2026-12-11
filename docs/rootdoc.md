@@ -1,16 +1,11 @@
 # world
 
-Civil time and calendars, places and locales, money, and quantities - modelled as exact,
-cross-published Scala 3 types with their reference data compiled in.
+Civil time and zones, calendars and deadlines, identifiers, places and jurisdictions, statutory rules,
+personal-data classification, quantities, and network names, as Scala 3 types for the JVM, Scala.js
+and Scala Native.
 
-Operations return errors as values from owned sealed families rooted at `WorldError`.
-Money and quantity arithmetic is exact, and every rounding step is a boundary the caller
-names.
+`world` holds the concepts in `world-core`; `world.quantity` and `world.net` are `world-quantity` and
+`world-net`, each over `world-core` alone, and `world.ip4s` converts `world-net`'s values to and from
+ip4s. Every refusal is a value of its concept's sealed `Error` family.
 
-`world-core` carries the calendar-neutral civil day, exact ratios, and the
-identifier-scheme concept; `world` adds the territory, language, script, locale, and
-currency registers; `world-money` and `world-quantity` build the commercial arithmetic on
-them.
-
-Module concerns, the dependency graph, and artefact coordinates are on the
-[documentation site](https://dev.shuwari.africa/world/).
+The guides are on the [documentation site](https://dev.shuwari.africa/world/).

@@ -1,51 +1,33 @@
-# world Documentation Navigation
-
 subsection:
   - title: Introduction
     page: index.md
 
-  - title: Money and pricing
-    page: money.md
-
-  - title: Quantities and tariffs
-    page: quantities.md
-
-  - title: Civil time and calendars
+  - title: Civil time and the timeline
     page: time.md
 
-  - title: Places, locales, and currencies
-    page: places.md
+  - title: Calendars, business days and deadlines
+    page: calendars.md
 
   - title: Identifiers and schemes
     page: identifiers.md
 
-  - title: Addresses and coordinates
-    page: addresses.md
+  - title: Places and jurisdictions
+    page: jurisdictions.md
 
-  - title: Names, organisations, and parties
-    page: parties.md
-
-  - title: Presenting values to people
-    page: presentation.md
-
-  - title: Generating cultures and messages
-    page: build-tooling.md
+  - title: Statutory rules
+    page: statutory.md
 
   - title: Personal data
     page: personal-data.md
 
-  - title: Statutory obligations
-    page: retention.md
+  - title: Quantities and measures
+    page: quantities.md
 
-  - title: The JDK boundary
-    page: jdk.md
+  - title: Network names and addresses
+    page: network.md
 
   - title: Reference
-    index: reference/index.md
-    directory: reference
-    subsection:
-      - title: The data that ships
-        page: reference/data.md
+    page: reference/index.md
 
   - title: Contributing
     page: contributing.md

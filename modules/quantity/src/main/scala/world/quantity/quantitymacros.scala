@@ -15,28 +15,30 @@
  ****************************************************************************/
 package world.quantity
 
-import scala.annotation.publicInBinary
 import scala.quoted.*
 
-import world.Ratio
-
-@publicInBinary private[quantity] object literal:
-  /** Compile-time measure construction: the factor's positivity is decided
-    * during compilation, so a consumer's per-product measure - the crate of 24,
-    * the sack of 50 - is an ordinary constant with no `Either` at the
-    * declaration site. Non-constant arguments are directed to `Measure.of`.
-    */
-  // `Measure` is a case class rather than an opaque type, so there is no transparency to splice
-  // through and the emitted code must call a constructor. Its own is private, so `Measure.make`
-  // is the binary-visible seam; it stays `private[quantity]` at the language level, leaving the
-  // validated `of` as the only runtime construction path.
-  def measure[K <: Kind: Type](symbol: Expr[String], factor: Expr[Int])(using Quotes): Expr[Measure[K]] =
+@scala.annotation.publicInBinary
+private[quantity] object literal:
+  // Validates only: the inline body at the call site constructs the measure, typed by the kind
+  // it is given.
+  def measure(symbol: Expr[String], factor: Expr[Int])(using Quotes): Expr[Unit] =
     import quotes.reflect.report
     (symbol.value, factor.value) match
-      case (Some(_), Some(n)) if n > 0 => '{ Measure.make[K]($symbol, Ratio($factor)) }
-      // The build error names the rejected constant: it is source the author is reading,
-      // unlike the runtime failure, which keeps the value off the log.
-      case (Some(s), Some(_)) => report.errorAndAbort(s"a measure factor must be positive: $s")
-      case _                  =>
+      case (Some(s), _) if world.spaces.padded(s) =>
+        report.errorAndAbort
+          (s"invalid measure: the symbol \"$s\" is empty or padded with white space, a control or a character that shows as nothing")
+      case (Some(_), Some(n)) if n > 0 => '{ () }
+      case (Some(s), Some(_))          => report.errorAndAbort(s"invalid measure: $s has a factor that is not positive")
+      case _                           =>
         report.errorAndAbort("Measure literals must be constant; use Measure.of for runtime input")
+
+  // `Kind.check` is the rule `Kind.of` applies, so a literal and a row refuse the same names.
+  def kind(name: Expr[String])(using Quotes): Expr[Kind] =
+    import quotes.reflect.report
+    name.value match
+      case Some(n) =>
+        Kind.check(n) match
+          case Some(reason) => report.errorAndAbort(s"invalid kind \"$n\": $reason")
+          case None         => '{ Kind.make($name) }
+      case None => report.errorAndAbort("Kind literals must be constant; use Kind.of for runtime input")
 end literal

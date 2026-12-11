@@ -2,85 +2,81 @@
 title: Introduction
 ---
 
-## What `world` is
+`world` holds the real-world vocabulary programs reason in - civil time and zones, calendars and
+deadlines, identifiers, places and jurisdictions, statutory rules, personal-data classification,
+quantities, and network names - as Scala 3 types that compute exactly and refuse bad input with typed
+values. It is published for the JVM, Scala.js and Scala Native, and serves each to its full capability.
 
-`world` gives Scala the concepts commerce actually runs on, as types that compute exactly
-and carry their own reference data:
+## Adding it to a build
 
-- **civil time** - a day that is not tied to one calendar's labelling, with arithmetic
-  whose overflow policy is named at the call site
-- **places and locales** - territories, regions, languages, scripts, and BCP 47 tags,
-  with negotiation against a supported set
-- **money** - amounts closed over their currency, tax structures, graduated bands, and
-  legally-correct cash rounding
-- **quantities** - measures and unit prices, block tariffs, and rate cards
-- **identifiers** - bank, telephone, and internet identifiers checked as far offline as
-  their standards allow, over a scheme concept your own registrations declare against
-- **addresses** - postal addresses structured, validated, and printed by the territory's
-  own rules, with the coordinate a pin-addressed delivery carries
-- **parties** - the person or organisation a document is addressed to, with their names,
-  contacts, addresses, and registrations on one value
-
-Every module cross-publishes for the JVM, Scala.js, and Scala Native. Territory,
-language, script, currency, and locale facts are curated from their issuing authorities
-and compiled into the artefacts, so behaviour does not change underneath you when a
-platform, a JDK, or a browser does.
-
-## Add it
+| Module | What it holds | Depends on |
+|---|---|---|
+| `world-core` | civil time, the timeline and zones; calendars, recurrence, business days and statutory counting; exact ratios and rounding; identifiers and schemes; places and jurisdictions; statutory rule families; personal-data classification | - |
+| `world-net` | IP addresses, zones, ports, socket addresses, networks, MAC addresses, domain names, hosts, origins, media types, IANA's special-purpose address table | `world-core` |
+| `world-ip4s` | lossless conversions between `world-net`'s values and ip4s's | `world-net`, ip4s |
+| `world-quantity` | kinds, measures, quantities and their arithmetic, unit code lists, durations on the time types | `world-core` |
 
 ```scala
-libraryDependencies += "africa.shuwari" %%% "world" % "@VERSION@"
+libraryDependencies += "africa.shuwari" %%% "world-core" % "@VERSION@"
 ```
 
-[Modules and coordinates](reference/index.md) lists the full set and its dependency
-graph.
+Depend on the module whose concepts you use; its dependencies arrive with it. Every module depends on
+`africa.shuwari::boilerplate`, which supplies the typed-error base and the text codec contract. The
+artefacts are built with Scala @SCALA3_VERSION@, Scala.js 1.23 and Scala Native 0.5.13, and need those
+releases or later.
 
-## What the types guarantee
+## How values are built
 
-**Errors are values.** Every operation that can fail returns `Either` over a sealed
-family rooted at `WorldError`. Nothing throws. A failure's message names the violated
-constraint; the value that violated it stays a typed field, so captured input never
-reaches a log through `getMessage`.
+Every concept is built through the same doors:
 
-**Arithmetic is exact, and rounding is never silent.** Money and quantities compute over
-exact decimals and rationals. Every operation whose result need not terminate takes the
-scale and the mode at the call site.
+- `apply` is total, or a literal checked while compiling: `Date(2026, 7, 23)`, `Offset("+03:00")`.
+  A constant that is not a valid value is a compile error.
+- `of` validates typed components: `Date.of(year, month, day)`.
+- `parse` reads a wire form: `Date.parse("2026-07-23")`, `IP.parse("192.0.2.1")`.
+- `from` resolves a code against what world ships: `Month.from(7)`.
 
-**Wrong combinations do not compile.** Money is parameterised by its currency, quantities
-by their kind, and exchange rates by their direction. Binary floating-point is refused at
-every exact-numeric seam with a message pointing at the decimal form.
+`value` writes the wire form `parse` reads back, and each concept's `codec` is the
+`boilerplate.ValueCodec` for configuration, headers and arguments.
 
-```scala
-// Currency.KES(1) + Currency.TZS(2)      does not compile
-// Currency.KES(1.5)                      does not compile
-// Measure.Kilogram(1) + Measure.Litre(1) does not compile
+```scala mdoc
+import world.*
+
+Date.parse("2026-02-30")
+Date.parse("2026-02-30") match
+  case Left(Date.Error.Day) => "no such day in February"
+  case Left(other)          => other.getMessage
+  case Right(day)           => day.value
 ```
 
-**Data is versioned, not ambient.** Each dataset records the upstream release it was taken
-from, and every module enumerates the vintages it carries at runtime. See
-[the data that ships](reference/data.md).
+A refusal is a value of the concept's sealed `Error` family, on `boilerplate.TypedError`, whose arms
+name the constraint the input broke; it carries no stack trace and never repeats the input, so it is safe
+to log. Nothing in world throws for bad input. Where a door can refuse in several ways its type lists
+them, and a composition of doors lifts onto a typed effect channel unchanged.
 
-## Where to go next
+## The data world ships
 
-| If you are | Start at |
-|---|---|
-| pricing, invoicing, or taking payment | [Money and pricing](money.md) |
-| weighing, measuring, or metering | [Quantities and tariffs](quantities.md) |
-| handling dates, ages, or calendars | [Civil time and calendars](time.md) |
-| localising, or resolving territories | [Places, locales, and currencies](places.md) |
-| capturing bank, telephone, or email identifiers | [Identifiers and schemes](identifiers.md) |
-| capturing or printing postal addresses | [Addresses and coordinates](addresses.md) |
-| modelling customers, suppliers, or counterparties | [Names, organisations, and parties](parties.md) |
-| showing any of it to a person | [Presenting values to people](presentation.md) |
-| deciding what to redact | [Personal data](personal-data.md) |
-| meeting a retention, response, or breach obligation | [Statutory obligations](retention.md) |
-| handing values to a JDK API | [The JDK boundary](jdk.md) |
-| changing `world` itself | [Contributing](contributing.md) |
+world ships concepts, not tables. Statutory rows, holiday lists, zone sets, authorities' identifier
+rules and unit code lists are your program's own, supplied as values: they change by legislation and
+assignment on their own schedules. The data world does carry is small and standard: IANA's IPv4 and IPv6
+special-purpose address registries, behind `world.net.Special`, whose releases `Special.vintages` names;
+and Unicode's white-space, control and format properties, which bound what a name or an open place code
+may hold.
 
-## Status
+## The guides
 
-> Pre-release and under active development. _Expect_ API changes.
+- [Civil time and the timeline](time.md): dates, times, periods, instants, RFC 3339 stamps and zones.
+- [Calendars, business days and deadlines](calendars.md): other calendars, recurrence, business
+  calendars, statutory counting, opening hours, fiscal periods and day counts.
+- [Identifiers and schemes](identifiers.md): one identifier type for every authority, and the rules
+  that check them.
+- [Places and jurisdictions](jurisdictions.md): hierarchies of places, and which authority holds a
+  matter where.
+- [Statutory rules](statutory.md): retention, residency, data-subject requests, breach notices and
+  sensitive personal data.
+- [Personal data](personal-data.md): what a value says about a person.
+- [Quantities and measures](quantities.md): exact amounts, measures, conversions, whole counts and
+  durations.
+- [Network names and addresses](network.md): addresses, endpoints, networks, domain names, origins and
+  media types, and the ip4s conversions.
 
-## Licence
-
-Licensed under the [Apache Licence, Version 2.0](https://www.apache.org/licenses/LICENSE-2.0.txt).
+The API reference is generated from the sources and published beside these guides.
