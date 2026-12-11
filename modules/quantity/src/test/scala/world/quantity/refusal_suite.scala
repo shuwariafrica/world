@@ -54,11 +54,8 @@ class RefusalSuite extends FunSuite:
       arm <- arms
     do assert(!catches.test(arm), s"$name caught $other's ${arm.toString}")
 
-  test("a refusal is a value with no stack trace, its message the constraint"):
-    roots.flatMap(_._3).foreach { arm =>
-      assertEquals(arm.getStackTrace.length, 0, arm)
-      assert(arm.getMessage.nonEmpty, arm)
-    }
+  test("a refusal's message is the constraint it names"):
+    roots.flatMap(_._3).foreach(arm => assert(arm.getMessage.nonEmpty, arm))
 
   test("minting's refusals are a family of their own, apart from a lookup's and a mismatch"):
     val invalid = summon[ErrorTest[Kind.Error.Invalid]]

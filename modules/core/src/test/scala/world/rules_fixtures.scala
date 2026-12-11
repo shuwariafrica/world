@@ -384,9 +384,6 @@ object rulesFixtures:
   def nationalSlot[M <: National, A <: Authority & Singleton](id: Identifier[M, A]): String = id.value
   def anyIdentifier[M <: Matter, A <: Authority & Singleton](id: Identifier[M, A]): Int = id.value.length
 
-  // A context-specific operation attaches to the family type at its context.
-  extension (p: Identifier[Tax, KRA.type]) def individual: Boolean = p.value.head == 'A'
-
   // A deployment's rows read from data: an authority, a matter under a static parent and one under
   // that, and the schemes they issue.
   object read:

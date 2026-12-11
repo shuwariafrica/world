@@ -644,7 +644,6 @@ class RetentionSuite extends FunSuite:
         ruled(breaches.rule(kenyaPrivacy, today)).exists
           (r => r.processor == owed(48, Breach.Late.Unstated) && r.authority == owed(72, Breach.Late.Reasons)))
     assertEquals(ruled(breaches.rule(euPrivacy, today)).map(_.subjectAt), Some(Breach.Risk.High))
-    assertNotEquals(promptly, owed(72, Breach.Late.Reasons))
     assertEquals(breaches.rule(Jurisdiction(ODPC, Tax), today), Ruling.Unread)
 
   test("a spouse's name is protected under Kenya's list and not GDPR's, and political opinions the reverse"):

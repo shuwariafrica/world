@@ -28,6 +28,23 @@ object timeFixtures:
   val egypt: Week = Week(Weekday.Saturday, 1, Weekday.Friday, Weekday.Saturday)
   val uganda: Week = Week(Weekday.Monday, 1, Weekday.Sunday, Weekday.Sunday)
 
+  // A consumer's overflow policy: the month's last business day, under a holiday list that runs to the end of 2026.
+  object LastBusiness extends Overflow.Total("last business day"):
+    private val working = BusinessCalendar(britain, Set.empty, Interval("2026-01-01/2026-12-31"))
+    type Refusal = Date.Error.Year | Overflow.Error.Undecided
+    def resolve(year: Int, month: Int, day: Int): Either[Refusal, Date] =
+      YearMonth
+        .of(year, month)
+        .map(_.last)
+        .left
+        .map[Refusal](_ => Date.Error.Year)
+        .flatMap
+          (working.roll(_, BusinessCalendar.Roll.Preceding).left.map[Refusal] {
+            case y: Date.Error.Year                   => y
+            case BusinessCalendar.Error.Uncovered(on) => Overflow.Error.Undecided(on)
+          })
+  end LastBusiness
+
   // Each zone's rules as `zic -b slim` writes them from tzdata 2026c, in base64 (RFC 9636's own
   // form), as a build compiles its declared zones.
   object zones:

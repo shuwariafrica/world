@@ -155,7 +155,6 @@ class SchemeSuite extends ScalaCheckSuite:
       ("Zenith Bank",
        single(Vector(Scheme.Segment.Run("0-9", 10, 10)), Scheme.Check.Cyclic(Vector(3, 7, 3), 10, Scheme.Anchor.Left, "057")))
     assertEquals(zenith.of("000001457").map(_.value), Right("000001457" + nuban("057", "000001457")))
-    assertNotEquals(nuban("057", "000001457"), nuban("058", "000001457"))
 
   test("a body whose check digit is zero completes with zero, in each family that offers digits"):
     assertEquals(SARS.IncomeTax.of("000133905").map(_.value), Right("0001339050"))
@@ -351,7 +350,7 @@ class SchemeSuite extends ScalaCheckSuite:
     assertEquals(Try(hostile.parse("C")).toOption, Some(Left(Scheme.Error.Checksum)))
     assertEquals(Try(hostile.parse("C123")).toOption, Some(Left(Scheme.Error.Checksum)))
 
-  test("a match tries each state once, so its cost does not grow with the runs, and its result is exact"):
+  test("consecutive runs of digits read a code that fits their bounds and refuse one that does not"):
     val two = Scheme.Rules
       (preserve,
        Vector

@@ -173,6 +173,11 @@ class PlaceSuite extends FunSuite:
     assertEquals(wrong.take(5).toVector, Vector.empty)
     assertEquals(Place.parse(Union, "part", "TZ\u00A0ZNZ"), Left(Scheme.Error.Characters))
 
+  test("an open level refuses a character outside the Basic Multilingual Plane, which takes a declared form"):
+    assertEquals(Place.parse(Union, "part", "TZ\uD83D\uDE00"), Left(Scheme.Error.Characters))
+    assertEquals(Place.parse(Union, "part", "\uD800\uDC00"), Left(Scheme.Error.Characters))
+    assertEquals(Place.parse(Union, "part", "TZ\u00E9").map(_.code), Right("TZ\u00E9"))
+
   test("an open level reads a long code whole, and refuses one with white space inside"):
     val long = "Z" * 20000
     assertEquals(Place.parse(Union, "part", long).map(_.code.length), Right(20000))

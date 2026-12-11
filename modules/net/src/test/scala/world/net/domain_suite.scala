@@ -15,6 +15,8 @@
  ****************************************************************************/
 package world.net
 
+import scala.compiletime.testing.typeCheckErrors
+
 import munit.FunSuite
 
 class DomainSuite extends FunSuite:
@@ -70,6 +72,9 @@ class DomainSuite extends FunSuite:
     assert(!domain("badexample.com").within(example))
     assert(!domain("com").within(example))
     assert(example.within(example))
+
+  test("a name's labels are a non-empty list, so its first label needs no guard"):
+    assertEquals(typeCheckErrors("val l: ::[String] = world.net.Domain.parse(\"example.com\").toOption.get.labels").map(_.message), Nil)
 
   test("labels read left to right without the root dot; relative drops it"):
     assertEquals(domain("a.b.example.com.").labels: List[String], List("a", "b", "example", "com"))

@@ -79,6 +79,14 @@ class IPSuite extends FunSuite:
     assertEquals(v6.map(_.octets), Right(Bytes(bytes)))
     assertEquals(IP.of(Slice.of(new Array[Byte](5))), Left(IP.Error.Length(5)))
 
+  test("an address read from a lent buffer keeps none of it: the buffer overwritten afterwards changes nothing"):
+    val bytes = Array[Byte](0x20, 0x01, 0x0d, 0xb8.toByte, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1)
+    val sent = Bytes(bytes.clone())
+    val read = IP.of(Slice.of(bytes))
+    java.util.Arrays.fill(bytes, 0xff.toByte)
+    assertEquals(read.map(_.value), Right("2001:db8::1"))
+    assertEquals(read.map(_.octets), Right(sent))
+
   test("an address's octets read back as the address, and one address read twice gives equal octets"):
     val texts = Vector
       ("0.0.0.0",

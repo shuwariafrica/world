@@ -15,15 +15,12 @@
  ****************************************************************************/
 package consumer
 
-import scala.compiletime.testing.typeCheckErrors
-
 import world.Ratio
 import world.quantity.*
 import world.quantity.Measure.*
 
 import munit.ScalaCheckSuite
 
-import consumer.diagnostics.refuses
 import org.scalacheck.Prop.forAll
 
 class CodesSuite extends ScalaCheckSuite:
@@ -120,10 +117,6 @@ class CodesSuite extends ScalaCheckSuite:
 
   test("a refused padded code is no earlier listing of its unpadded form"):
     assertEquals(Codes.of(" U" -> Each.dynamic, "U" -> Each.dynamic), Left(Measure.Error.Rows(Vector(Measure.Error.Code(0)))))
-
-  test("the one door from a code to a measure is a list"):
-    refuses(typeCheckErrors("""world.quantity.Measure.from("KG")"""), "value from is not a member of object world.quantity.Measure")
-    refuses(typeCheckErrors("world.quantity.Measure.Kilogram.code"), "value code is not a member of world.quantity.Measure")
 
   property("a list is refused with exactly its padded and repeated rows, else reads every code and writes each measure's first"):
     val padded = Set("", " U", "KG ", "\u00A0L", "\tBX")

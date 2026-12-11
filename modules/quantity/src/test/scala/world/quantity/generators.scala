@@ -52,10 +52,6 @@ object generators:
   val mass: Gen[Measure[Kind.Mass]] =
     Gen.oneOf(Measure.Kilogram, Measure.Gram, Measure.Milligram, Measure.Tonne, Measure.Pound, Measure.Ounce)
 
-  val length: Gen[Measure[Kind.Length]] =
-    Gen.oneOf
-      (Measure.Metre, Measure.Centimetre, Measure.Millimetre, Measure.Kilometre, Measure.Inch, Measure.Foot, Measure.Yard, Measure.Mile)
-
   val data: Gen[Measure[Kind.Data]] =
     Gen.oneOf
       (

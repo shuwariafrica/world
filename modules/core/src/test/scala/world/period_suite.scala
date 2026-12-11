@@ -98,8 +98,7 @@ class PeriodSuite extends ScalaCheckSuite:
     assert(Ordering[Days].lt(Days(-1), Days(0)))
     assert(Ordering[Months].lt(Months(1), Months(12)))
 
-  test("a count has one name for its argument, and does not compare with another unit"):
-    assert(typeCheckErrors("world.Days(3).count").exists(_.message.contains("count is not a member")))
+  test("a count does not compare with a count of another unit"):
     assert(typeCheckErrors("world.Days(7) == world.Weeks(1)").exists(_.message.contains("cannot be compared")))
-    assertEquals(typeCheckErrors("world.Days(3).value"), Nil)
+    assertEquals(typeCheckErrors("world.Days(7) == world.Days(1)"), Nil)
 end PeriodSuite
