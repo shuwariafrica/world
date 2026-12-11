@@ -175,9 +175,9 @@ jobs:
         run: sbt --server world-native/budgets
 
       # A consumer's release link of world's NIR: each program must link no java.util.Formatter,
-      # java.math.BigInteger or java.util.regex, and stay within its size bound. The bounds are this
-      # row's sizes.
-      - name: Verify Linked Programs
+      # java.math.BigInteger or java.util.regex, and reach no more classes and methods than its bounds.
+      # The bounds are derived on this row at this Scala Native version; bytes are reported, not gated.
+      - name: Verify Linked Programs (linux-x86_64, Scala Native 0.5.13)
         if: matrix.target == 'linux-x86_64'
         shell: bash
         run: |

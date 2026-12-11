@@ -130,7 +130,7 @@ val `world-native` =
 
 // Programs linked as a consumer's release build links world's NIR, which `world-linked/linked`
 // holds to world's own code linking no formatter, no arbitrary-precision arithmetic and no regular-
-// expression engine, and to a size bound for each program.
+// expression engine, and to bounds on each program's reach.
 val `world-linked` =
   projectMatrix
     .in(file("modules/linked"))
@@ -142,22 +142,22 @@ val `world-linked` =
       Seq(Libraries.scala3),
       Linked(
         floor = "linked.floor",
-        // Bytes over the floor, each bound set at its program's measured size with about a fifth's headroom.
+        // Each program's classes and methods over the floor, as measured; `Reach.measured` adds the headroom.
         programs = List(
-          Linked.Program("linked.endpoint", Some(176000L)),
-          Linked.Program("linked.mac", Some(40000L)),
-          Linked.Program("linked.host", Some(148000L)),
-          Linked.Program("linked.guard", Some(176000L)),
-          Linked.Program("linked.origin", Some(200000L)),
-          Linked.Program("linked.media", Some(200000L)),
-          Linked.Program("linked.all", Some(736000L)),
-          Linked.Program("linked.texts", Some(1330000L)),
-          Linked.Program("linked.sets", Some(1470000L)),
-          Linked.Program("linked.reads", Some(2330000L)),
-          Linked.Program("linked.zones", Some(1800000L)),
+          Linked.Program("linked.endpoint", Linked.Reach.measured(46, 178)),
+          Linked.Program("linked.mac", Linked.Reach.measured(8, 28)),
+          Linked.Program("linked.host", Linked.Reach.measured(34, 134)),
+          Linked.Program("linked.guard", Linked.Reach.measured(32, 132)),
+          Linked.Program("linked.origin", Linked.Reach.measured(44, 176)),
+          Linked.Program("linked.media", Linked.Reach.measured(37, 170)),
+          Linked.Program("linked.all", Linked.Reach.measured(128, 595)),
+          Linked.Program("linked.texts", Linked.Reach.measured(221, 1178)),
+          Linked.Program("linked.sets", Linked.Reach.measured(250, 1271)),
+          Linked.Program("linked.reads", Linked.Reach.measured(333, 2022)),
+          Linked.Program("linked.zones", Linked.Reach.measured(221, 1520)),
           // A quantity's amount is an exact ratio of two `BigInt`s, so every program over world-quantity
           // links `java.math.BigInteger`; the program holds its paths to the other two refusals.
-          Linked.Program("linked.quantity", Some(975000L), List("java.math.BigInteger"))
+          Linked.Program("linked.quantity", Linked.Reach.measured(162, 805), List("java.math.BigInteger"))
         )
       )
     )
@@ -176,8 +176,11 @@ val `world-linked-ip4s` =
       Seq(Libraries.scala3),
       // ip4s's companions build their regular expressions when first touched, so every program converting to
       // its types links the engine. `linked.reads` holds world-net's own address readers, without ip4s, to none.
-      // The bound is bytes over the floor, set as world-linked's are.
-      Linked(floor = "linked.floor", programs = List(Linked.Program("linked.conversion", Some(1500000L), List("java.util.regex"))))
+      // Its reach is measured as world-linked's are.
+      Linked(
+        floor = "linked.floor",
+        programs = List(Linked.Program("linked.conversion", Linked.Reach.measured(260, 1126), List("java.util.regex")))
+      )
     )
     .defaultAxes(SNX.axis, VirtualAxis.scalaABIVersion(Libraries.scala3))
 
