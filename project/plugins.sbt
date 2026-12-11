@@ -19,4 +19,4 @@ libraryDependencies += "ch.epfl.scala" %% "tasty-mima" % "1.4.1"
 // tasty-mima 1.4.1 brings tasty-query 1.6.1, which reads TASTy only to 28.7; Scala 3.9.0 writes
 // 28.9. 1.9.0 reads 28.9 on the meta-build's own Scala library, where 1.10.0's 3.10 library is
 // refused. Retire once a tasty-mima release brings a tasty-query that reads the compiler's TASTy.
-dependencyOverrides += "ch.epfl.scala" %% "tasty-query" % "1.9.0"
+dependencyOverrides += "ch.epfl.scala" %% "tasty-query" % "1.10.0"
