@@ -1,262 +1,147 @@
 ---
-title: Quantities and tariffs
+title: Quantities and measures
 ---
 
-A quantity is an exact amount of a measure, and the measure it was given is the measure it
-keeps: three dozen stays three-of-dozen for the invoice line while comparing and converting
-exactly against anything else of its kind.
+`world-quantity` holds amounts of things: stock and invoice lines in a measure, conversions between
+measures, data sizes, billable durations. Amounts are exact rationals, so converting and comparing
+never lose precision, and every rounding is a call the code makes. It depends on `world-core` alone.
 
 ```scala mdoc:silent
 import world.*
-import world.money.*
 import world.quantity.*
-import world.quantity.Measure.*
+
+// How the examples below show a quantity: its amount to three places and its measure's symbol.
+def show(q: Quantity[?]): String = s"${q.amount.decimal(3, Rounding.HalfEven)} ${q.measure.symbol}"
 ```
 
-## Measures and quantities
+## Exact amounts
+
+A `Ratio` is an exact rational number: the type amounts, factors and day-count fractions compute in.
+A decimal expands only at an explicit scale and rounding mode, and a binary floating-point value is
+refused at compile time, since `0.1d` is not the decimal 0.1:
 
 ```scala mdoc
-val stock = Dozen(3) + Each(5)
-
-(stock.measure.symbol, stock.amount)
-
-stock.in(Each)
+val third = Ratio(1, 3)
+(third * 3).exact
+third.decimal(4, Rounding.HalfUp)
+Ratio(BigDecimal("2.50")).exact
 ```
 
-Amounts are exact rationals, so repeated conversion never drifts:
+## Kinds and measures
 
-```scala mdoc
-Kilogram(BigDecimal("2.5")) - Gram(300) == Kilogram(BigDecimal("2.2"))
-
-Each(5).in(Dozen).amount
-```
-
-Kinds keep unrelated measures apart at compile time:
-
-```scala
-Measure.Kilogram(1) + Measure.Litre(1)       // does not compile
-Measure.Kilogram(1).in(Measure.Litre)        // does not compile
-```
-
-The non-metric set is exact by international definition, so nothing here is curated and
-nothing floats. The two gallons are deliberately two measures, because the difference is a
-real cross-market trap:
-
-```scala mdoc
-Pound(1).in(Gram).amount
-
-GallonUS(1) < GallonImperial(1)
-```
-
-## Your own packaging is data
-
-A crate of 24 is a value, not a compiled type. Its positivity is decided while the build
-runs, so a product catalogue carries no `Either` at its declarations:
-
-```scala mdoc
-val crate = Measure[Count]("crate24", 24)
-
-crate(2) =~ Dozen(4)
-```
-
-`=~` compares magnitude across measures; `==` is structural and preserves presentation:
-
-```scala mdoc
-Dozen(1) =~ Each(12)
-
-Dozen(1) == Each(12)
-```
-
-A consumer kind is one line, and composes with everything:
+A `Kind` is what amounts are comparable along - mass, volume, length, area, count, duration, energy and
+data ship - and a `Measure` is a unit within a kind, with an exact factor to the kind's base. world
+ships SI and IEC units, the exactly defined non-metric ones, and the counts pair, dozen and gross. A
+packaging measure of your own is a literal, its symbol and factor checked while compiling; one read
+from data goes through `Measure.of`.
 
 ```scala mdoc:silent
-trait Sacks extends Kind
+val crate = Measure(Kind.Count, "crate24", 24)
+val sacks = Kind("sacks")
 ```
 
 ```scala mdoc
-Measure[Sacks]("sack50", 50)(2).base
+show(crate(3).in(Measure.Each))
+Measure.of(Kind.Mass, "", Ratio.One)
+Kind.of("mass")
 ```
 
-## Rounding, again at a boundary
+A kind read from data is a value, and two kinds with one name are one kind; a shipped kind's name is
+refused by `Kind.of` and found by `Kind.from`.
 
-```scala mdoc
-(Kilogram(1) / 3).map(_.rounded(3, Rounding.Down))
+## Quantities
 
-Kilogram(1) / 0
-```
-
-## Prices
-
-A price is money per measure. Totalling is a rounding boundary and names its mode:
-
-```scala mdoc
-val flour = Currency.KES(250).per(Kilogram)
-
-flour.total(Gram(1250), Rounding.HalfUp).amount
-
-flour.in(Gram, 4, Rounding.HalfUp).amount.amount
-```
-
-The other two directions are named operations too. A pump sells an amount of money's worth
-of fuel, rounding down because it must never dispense more than was paid for:
-
-```scala mdoc
-Currency.KES(180).per(Litre).quantity(Currency.KES(2000), 3, Rounding.Down)
-```
-
-Weighted-average cost is total money over total quantity:
-
-```scala mdoc
-Price.of(Currency.KES(BigDecimal("7200.00")), Each(24), Rounding.HalfUp).map(_.amount.amount)
-
-Price.of(Currency.KES(100), Each(0), Rounding.HalfUp)
-```
-
-## Billable time is a quantity
-
-Time is a quantity kind, so labour and hire price through the same algebra - there is no
-second mechanism to learn or to keep consistent:
-
-```scala mdoc
-Currency.KES(1500).per(Hour).total(Minute(210), Rounding.HalfUp).amount
-
-Measure.Day(1).in(Measure.Hour)
-```
-
-Durations come from the civil and absolute clocks alike, and feed straight back in:
-
-```scala mdoc
-DateTime.parse("2026-07-24T17:00:00").toOption.get
-  .until(DateTime.parse("2026-07-27T09:00:00").toOption.get)
-  .in(Hour).amount
-
-Currency.KES(1500).per(Hour)
-  .total(Instant.seconds(0).until(Instant.seconds(5400)), Rounding.HalfUp).amount
-```
-
-A span with two bounds measures itself. `Window.length` is the hire period, the shift, the
-meter-reading period, at the resolution its bounds carry:
-
-```scala mdoc
-Window
-  .of(DateTime.parse("2026-07-24T17:00:00").toOption.get, DateTime.parse("2026-07-27T09:00:00").toOption.get)
-  .map(_.length.in(Hour).amount)
-
-Window.of(Moment.of(1, 0), Moment.of(1, 5)).map(_.length.in(Nanosecond).amount)
-```
-
-Adding a duration to a civil date-time carries the day, and refuses a sub-second remainder
-rather than rounding it silently - that decision is yours to make before the boundary:
-
-```scala mdoc
-DateTime.parse("2026-07-26T23:30:00").toOption.get.plus(Hour(1)).map(_.value)
-
-DateTime.parse("2026-07-26T14:30:00").toOption.get.plus(Second(Ratio(1, 2))).isLeft
-```
-
-A machine timestamp measures in the same kind, down to the nanosecond, so a span between
-two `Moment` values prices and converts through this algebra rather than a second one:
-
-```scala mdoc
-Moment.of(1, 500000000).until(Moment.of(3, 250000000)).in(Millisecond).amount
-
-Moment.of(1, 999999999).plus(Nanosecond(1))
-```
-
-Each of the sub-second measures carries its UN/CEFACT Recommendation 20 code, so a metered
-line reaches an invoice without a lookup table of your own:
-
-```scala mdoc
-Vector(Millisecond, Microsecond, Nanosecond).map(_.code)
-```
-
-## Converting between kinds
-
-Nothing converts across kinds without a declared fact, which is how dimensional safety
-survives contact with the real world: "5 kg is 3 pieces" is the product's own truth,
-captured once and applied explicitly.
-
-```scala mdoc
-val piecesPerMass = Conversion.of(Kilogram(5), Each(3)).toOption.get
-
-Kilogram(BigDecimal("7.5")).via(piecesPerMass) =~ Each(Ratio(9, 2))
-
-piecesPerMass.inverse.map(inv => Each(3).via(inv) =~ Kilogram(5))
-```
-
-## Areas and volumes
-
-The two products commerce actually cuts and ships - area from lengths, volume from an area
-and a length - present in the derived kind's SI measure:
-
-```scala mdoc
-Metre(3) * Metre(2)
-
-(SquareMetre(6) * Metre(2)) =~ Litre(12000)
-
-Hectare(1) =~ SquareMetre(10000)
-```
-
-Floor area on a listing or a lease is quoted in square feet across much of the market. The
-factor is exact by international definition, so a converted area is not an approximation:
-
-```scala mdoc
-SquareFoot(1000).in(SquareMetre).amount
-
-SquareFoot(1) =~ Foot(1) * Foot(1)
-```
-
-## Block tariffs
-
-Consumption fills each block in turn at that block's own unit price - the utility bill, the
-stepped hire rate. The table is your data; `world` supplies the arithmetic:
+A quantity keeps the measure it was given, so three dozen stays three dozen on the invoice line, and
+compares and converts exactly. Where the kind is known while compiling, as `Quantity[Kind.Mass]`, two
+quantities add and compare directly, and a mass plus a length does not compile:
 
 ```scala mdoc:silent
-trait Energy extends Kind
-val KilowattHour: Measure[Energy] = Measure[Energy]("kWh", 1)
+val bag = Measure.Kilogram(BigDecimal("2.5"))
 ```
 
 ```scala mdoc
-val power = Blocks.of(
-  KilowattHour,
-  Blocks.upTo(Ratio(50), Currency.KES(12)),
-  Blocks.open(Currency.KES(20))).toOption.get
-
-power.charges(KilowattHour(120), Rounding.HalfUp).map(_.map(_.amount))
-
-power.total(KilowattHour(120), Rounding.HalfUp).map(_.amount)
+show(bag + Measure.Gram(750))
+show(Measure.Pound(1).in(Measure.Gram))
+Measure.Dozen(1) =~ Measure.Each(12)
+show(Measure.GallonUS(1).in(Measure.Litre))
+show(Measure.GallonImperial(1).in(Measure.Litre))
 ```
 
-`charges` rounds each block line, as a bill prints them. `total` sums exactly and rounds
-once, so no per-block bias accumulates - the two can differ by rounding units, and that is
-deliberate.
+Where the kind is known only at run time, as on a document line whose unit came from a row, the
+quantity is a `Quantity[Kind]`, and a pair of different kinds is a typed refusal. `in[K]` re-enters the
+static arm:
 
-A wholly bounded table refuses a quantity past its cap rather than extrapolating:
-
-```scala mdoc
-val hire = Blocks.of(
-  Hour,
-  Blocks.upTo(Ratio(2), Currency.KES(100)),
-  Blocks.upTo(Ratio(8), Currency.KES(50))).toOption.get
-
-hire.total(Hour(8), Rounding.HalfUp).map(_.amount)
-
-hire.total(Hour(9), Rounding.HalfUp)
+```scala mdoc:silent
+val line: Quantity[Kind] = Measure.Litre(2).dynamic
 ```
 
-## Rate cards
+```scala mdoc
+(line + Measure.Kilogram(1).dynamic).isLeft
+line.in[Kind.Volume].map(show)
+```
 
-A select-one card prices the whole quantity by its containing row, flat or per unit. A
-published card's boundary arithmetic is preserved as published - a larger consignment can
-cost less across a break, and that is the genre's semantics, not a defect to repair:
+## Whole counts
+
+A buffer holds whole bytes, and a configured size is a quantity. `whole` gives the quantity as a whole
+count of a measure within a span, refusing a fractional count and one outside the span:
 
 ```scala mdoc
-val freight = Breaks.of(
-  Kilogram,
-  Breaks.upTo(Ratio(5), Breaks.Charge.Flat(Currency.KES(500))),
-  Breaks.upTo(Ratio(30), Breaks.Charge.PerUnit(Currency.KES(90)))).toOption.get
+Measure.Kibibyte(4).whole(Measure.Byte, (0L, Int.MaxValue.toLong))
+Measure.Kibibyte(Ratio(3, 2)).whole(Measure.Kibibyte)
+Measure.Gibibyte(4).whole(Measure.Byte, (0L, Int.MaxValue.toLong))
+Measure.Megabyte(1).in(Measure.Byte) =~ Measure.Mebibyte(1).in(Measure.Byte)
+```
 
-freight.charge(Kilogram(5), Rounding.HalfUp).map(_.amount)
+IEC 80000-13 fixes 1 MB at 10^6 bytes and 1 MiB at 2^20, so the decimal and binary measures are
+different measures.
 
-freight.charge(Kilogram(BigDecimal("5.5")), Rounding.HalfUp).map(_.amount)
+## Conversions a product declares
+
+Converting between kinds needs a fact the product states - a supplier sells by the kilogram, the shelf
+by the piece - captured once as a `Conversion` and applied explicitly:
+
+```scala mdoc:silent
+val intake = Conversion.of(Measure.Kilogram(5), Measure.Each(3))
+```
+
+```scala mdoc
+intake.map(c => show(Measure.Kilogram(20).via(c)))
+```
+
+## Durations
+
+Durations are quantities of the duration kind, and the time types take them: a civil date-time and an
+instant at whole seconds, a moment to the nanosecond. A sub-second remainder on a type that does not
+carry one is refused, so the rounding is the caller's:
+
+```scala mdoc
+(DateTime("2026-07-23T22:00") + Measure.Hour(10)).map(_.value)
+show((DateTime("2026-07-24T06:30") - DateTime("2026-07-23T22:00")).in(Measure.Hour))
+(Instant.seconds(0) + Measure.Millisecond(1500)).isLeft
+show(Moment("1700000000.25") - Moment("1700000000"))
+```
+
+`length` on a `Window` of date-times, instants or moments is its duration.
+
+## An authority's unit codes
+
+An invoice line or a fiscal document names its unit by an authority's code. `Measure.Codes` holds a
+code list you supply: each code names a measure, a measure listed under several codes reads from each
+and is written as the first, and `Codes.of` refuses the rows with every issue at once, by row index.
+world ships no list:
+
+```scala mdoc:silent
+val box = Measure(Kind.Count, "box12", 12)
+val units = Measure.Codes.of(
+  "KG" -> Measure.Kilogram.dynamic,
+  "U" -> Measure.Each.dynamic,
+  "PCE" -> Measure.Each.dynamic,
+  "BX" -> box.dynamic
+)
+```
+
+```scala mdoc
+units.map(_.at("PCE").map(_.symbol))
+units.map(_.code(Measure.Each))
+Measure.Codes.of("U" -> Measure.Each.dynamic, " L" -> Measure.Litre.dynamic, "U" -> Measure.Gram.dynamic)
 ```

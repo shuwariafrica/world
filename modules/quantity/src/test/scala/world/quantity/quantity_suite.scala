@@ -13,486 +13,203 @@
  * See the License for the specific language governing permissions and      *
  * limitations under the License.                                           *
  ****************************************************************************/
-package world.quantity
+package consumer
 
+import scala.compiletime.testing.typeCheckErrors
 import scala.compiletime.testing.typeChecks
 
-import world.*
-import world.money.*
+import world.Ratio
+import world.Rounding
+import world.Undefined
+import world.quantity.*
 import world.quantity.Measure.*
 
-trait Sacks extends Kind
+import munit.ScalaCheckSuite
 
-class QuantitySuite extends munit.FunSuite:
+import consumer.diagnostics.refuses
+import org.scalacheck.Prop.forAll
 
-  private val stock = Dozen(3) + Each(5)
-  private val crate = Measure[Count]("crate24", 24)
-  private val flour = Currency.KES(250).per(Kilogram)
-  private val petrol = Currency.KES(180).per(Litre)
-  private val piecesPerMass = Conversion.of(Kilogram(5), Each(3)).toOption.get
-  private val slot = DateTime.parse("2026-07-26T14:30:00").toOption.get
-  private val power = Blocks.of(KilowattHour, Blocks.upTo(Ratio(50), Currency.KES(12)), Blocks.open(Currency.KES(20))).toOption.get
-  private val freight = Breaks
-    .of
-      (Kilogram,
-       Breaks.upTo(Ratio(5), Breaks.Charge.Flat(Currency.KES(500))),
-       Breaks.upTo(Ratio(30), Breaks.Charge.PerUnit(Currency.KES(90))))
-    .toOption
-    .get
+class QuantitySuite extends ScalaCheckSuite:
 
-  test("ratio: exact addition") {
-    assert(Ratio.of(1, 3).flatMap(a => Ratio.of(1, 6).map(a + _)) == Ratio.of(1, 2))
-  }
-  test("ratio: decimal is exact") {
-    assertEquals(Ratio(BigDecimal("0.125")), Ratio(1, 8))
-  }
-  test("ratio: expansion at explicit boundary") {
-    assertEquals(Ratio(1, 3).decimal(2, Rounding.HalfUp), BigDecimal("0.33"))
-  }
-  test("ratio: terminating expansion recovered") {
-    assertEquals(Ratio(1, 8).exact, Some(BigDecimal("0.125")))
-  }
-  test("ratio: non-terminating has no exact form") {
-    assertEquals(Ratio(1, 3).exact, None)
-  }
-  test("ratio: whole recovery") {
-    assertEquals(Ratio(41).whole, Some(BigInt(41)))
-  }
-  test("ratio: zero denominator is a value") {
-    assertEquals(Ratio.of(1, 0), Left(Undefined))
-  }
-  test("ratio: comparison") {
-    assert(Ratio(2, 3) > Ratio(1, 2))
-  }
-
-  test("quantity: mixed-measure addition keeps receiver measure") {
+  test("stock in mixed measures adds exactly, keeping the receiver's measure"):
+    val stock = Dozen(3) + Each(5)
     assertEquals(stock.measure, Dozen)
-  }
-  test("quantity: mixed-measure addition is exact") {
     assertEquals(stock.amount, Ratio(41, 12))
-  }
-  test("quantity: conversion round trip") {
-    assertEquals(stock.in(Each), Each(41))
-  }
-  test("quantity: base normalisation") {
     assertEquals(stock.base, Ratio(41))
-  }
+    assertEquals(stock.in(Each), Each(41))
 
-  test("quantity: decimal weighing") {
+  test("a weighed quantity subtracts exactly, keeping the receiver's measure"):
     assertEquals(Kilogram(BigDecimal("2.5")) - Gram(300), Kilogram(BigDecimal("2.2")))
-  }
-  test("quantity: metric conversion") {
-    assertEquals(Kilometre(1).in(Metre), Metre(1000))
-  }
-  test("quantity: sub-unit conversion is exact") {
+    assertEquals(Each(30) - Dozen(1), Each(18))
+    assertEquals(Gram(300) - Kilogram(1), Gram(-700))
+
+  test("a quantity converts to another measure of its kind exactly"):
     assertEquals(Each(5).in(Dozen).amount, Ratio(5, 12))
-  }
+    assertEquals(Kilometre(1).in(Metre), Metre(1000))
+    assertEquals(Quantity.in(Kilometre(1), Metre), Metre(1000))
+    assertEquals(Pound(2).base, Ratio(BigDecimal("0.90718474")))
+    assertEquals(Pound(2).kind, Kind.Mass)
 
-  test("quantity: custom packaging measure") {
-    assert(crate(2) =~ Dozen(4))
-  }
-  test("quantity: equivalence across measures") {
+  test("equivalence compares magnitudes and equality compares presentation"):
     assert(Dozen(1) =~ Each(12))
-  }
-  test("quantity: structural equality preserves presentation") {
     assertNotEquals(Dozen(1), Each(12))
-  }
-  test("quantity: ordering across measures") {
+    assert(Measure(Kind.Count, "crate24", 24)(2) =~ Dozen(4))
+    assert(!(Dozen(1) =~ Each(13)))
+
+  test("quantities of one kind order by magnitude across measures"):
     assert(Gram(999) < Kilogram(1))
-  }
-  test("quantity: invalid measure factor is a value") {
-    assert(Measure.of[Mass]("bad", Ratio.Zero).isLeft && Measure.of[Mass]("neg", -Ratio.One).isLeft)
-  }
+    assert(Gram(1000) <= Kilogram(1))
+    assert(!(Gram(1000) < Kilogram(1)))
+    assert(Kilogram(1) > Gram(999))
+    assert(Kilogram(1) >= Gram(1000))
+    assert(!(Kilogram(1) > Gram(1000)))
+    assertEquals(Vector(Kilogram(1), Gram(999), Pound(2)).sorted, Vector(Pound(2), Gram(999), Kilogram(1)))
 
-  test("quantity: exact split") {
+  test("stock splits exactly, and a split into no parts is undefined"):
     assertEquals(Kilogram(1) / 3, Right(Kilogram(Ratio(1, 3))))
-  }
-  test("quantity: zero split is a value") {
     assertEquals(Kilogram(1) / 0, Left(Undefined))
-  }
 
-  test("price: weighed total at minor unit") {
-    assertEquals(flour.total(Gram(1250), Rounding.HalfUp).amount, BigDecimal("312.50"))
-  }
-  test("price: packaged total rounds at boundary") {
-    assertEquals(Currency.KES(500).per(Dozen).total(Each(5), Rounding.HalfUp).amount, BigDecimal("208.33"))
-  }
-  test("price: reprice to another measure") {
-    assertEquals(flour.in(Gram, 4, Rounding.HalfUp).amount.amount, BigDecimal("0.2500"))
-  }
-  test("price: custom packaging total") {
-    assertEquals(Currency.KES(2880).per(crate).total(Each(6), Rounding.HalfUp).amount, BigDecimal("720.00"))
-  }
-
-  test("quantity: billable time prices through the same algebra") {
-    assertEquals(Currency.KES(1500).per(Hour).total(Minute(210), Rounding.HalfUp).amount, BigDecimal("5250.00"))
-  }
-
-  test("price: money buys quantity at the pump's resolution") {
-    assertEquals(petrol.quantity(Currency.KES(2000), 3, Rounding.Down), Right(Litre(BigDecimal("11.111"))))
-  }
-  test("price: a zero price buys nothing determinable") {
-    assertEquals(Currency.KES(0).per(Litre).quantity(Currency.KES(2000), 3, Rounding.Down), Left(Undefined))
-  }
-
-  test("price: unit cost from a totalled intake") {
-    assertEquals(Price.of(Currency.KES(BigDecimal("7200.00")), Each(24), Rounding.HalfUp).map(_.amount.amount), Right(BigDecimal("300.00")))
-  }
-  test("price: zero quantity cannot cost") {
-    assertEquals(Price.of(Currency.KES(100), Each(0), Rounding.HalfUp), Left(Undefined))
-  }
-
-  test("quantity: intake converts kinds through the declared fact") {
-    assert(Kilogram(BigDecimal("7.5")).via(piecesPerMass) =~ Each(Ratio(9, 2)))
-  }
-  test("quantity: the declared conversion inverts") {
-    assert(piecesPerMass.inverse.toOption.exists(inv => Each(3).via(inv) =~ Kilogram(5)))
-  }
-
-  test("quantity: rounds at a named boundary keeping the measure") {
+  test("a quantity rounds only where asked, to the stated scale, keeping its measure"):
     assertEquals((Kilogram(1) / 3).map(_.rounded(3, Rounding.Down)), Right(Kilogram(BigDecimal("0.333"))))
-  }
+    assertEquals((Kilogram(2) / 3).map(_.rounded(3, Rounding.HalfUp)), Right(Kilogram(BigDecimal("0.667"))))
+    assertEquals(Quantity.rounded(Litre(Ratio(1, 8)), 2, Rounding.HalfEven), Litre(BigDecimal("0.12")))
 
-  test("quantity: length times length is area") {
-    assertEquals(Metre(3) * Metre(2), SquareMetre(6))
-  }
-  test("quantity: area times length is volume, litre-related") {
-    assert((SquareMetre(6) * Metre(2)) =~ Litre(12000) && CubicMetre(1).in(Litre) == Litre(1000))
-  }
-  test("quantity: hectares relate exactly") {
-    assert(Hectare(1) =~ SquareMetre(10000))
-  }
+  test("a figure stated within a declared scale is its own rounding there, and a finer one is not"):
+    assert(Kilogram(BigDecimal("7.380")).rounded(3, Rounding.HalfUp) =~ Kilogram(BigDecimal("7.380")))
+    assert(!(Kilogram(BigDecimal("7.3805")).rounded(3, Rounding.HalfUp) =~ Kilogram(BigDecimal("7.3805"))))
 
-  test("quantity: pound converts exactly") {
-    assertEquals(Pound(1).in(Gram).amount, Ratio(BigDecimal("453.59237")))
-  }
-  test("quantity: the two gallons are distinct measures") {
-    assert(GallonUS(1) < GallonImperial(1))
-  }
-  test("quantity: feet and inches compose") {
-    assert(Foot(1) =~ Inch(12))
-  }
+  test("whole packs and the loose rest are a rounding down and a subtraction"):
+    val crate = Measure(Kind.Count, "crate24", 24)
+    val q = Each(30)
+    val packs = q.in(crate).rounded(0, Rounding.Down)
+    val rest = q - packs
+    assertEquals(packs, crate(1))
+    assertEquals(rest, Each(6))
+    assert((packs + rest) =~ q)
+    assertEquals(Each(23).in(crate).rounded(0, Rounding.Down), crate(0))
 
-  // Metered energy and data: standardised units only (SI; IEC 80000-13). The decimal and binary
-  // byte families are distinct units named apart, the gallon discipline again.
-  test("energy: the watt-hour family is exact against the joule") {
-    assert
-      (
-        KilowattHour(1) =~ Joule(3600000) && MegawattHour(1) =~ KilowattHour(1000)
-          && Megajoule(1) =~ Joule(1000000) && Kilojoule(1) =~ Joule(1000) && WattHour(1) =~ Joule(3600))
-  }
-  test("data: the byte is eight bits and the two families are distinct units") {
-    assert
-      (
-        Byte(1) =~ Bit(8) && Gigabyte(1) =~ Byte(1000000000) && Gibibyte(1) =~ Byte(1073741824)
-          && Gigabyte(1) < Gibibyte(1) && Kibibyte(1) =~ Byte(1024) && Terabyte(1) =~ Megabyte(1000000)
-          && Tebibyte(1) =~ Mebibyte(1048576))
-  }
-  test("data: a bundle card prices whole gigabytes") {
-    assertEquals
-      (
-        Breaks
-          .of
-            (
-              Gigabyte,
-              Breaks.upTo(Ratio(1), Breaks.Charge.Flat(Currency.KES(99))),
-              Breaks.upTo(Ratio(5), Breaks.Charge.Flat(Currency.KES(300))),
-              Breaks.open(Breaks.Charge.PerUnit(Currency.KES(50)))
-            )
-          .toOption
-          .flatMap(_.charge(Gigabyte(3), Rounding.HalfUp).toOption),
-        Some(Currency.KES(300))
-      )
-  }
-  test("negative: energy and data never mix") {
-    assert(!typeChecks("world.quantity.Measure.Joule(1) + world.quantity.Measure.Bit(1)"))
-  }
-  test("control: same-kind data arithmetic composes") {
-    assertEquals(Gigabyte(1) + Mebibyte(0), Gigabyte(1))
-  }
-  test("price: a per-hundred-kilogram price decomposes through existing arithmetic") {
-    val perHundredKg = Measure.of[Mass]("100kg", Ratio(100)).toOption.get
-    assert(perHundredKg.factor / Kilogram.factor == Right(Ratio(100)) && Kilogram.code == Some("KGM"))
-  }
-  test("measure: rec 20 codes for the shipped vocabulary") {
-    assert
-      (
-        Kilogram.code == Some("KGM") && KilowattHour.code == Some("KWH") && Gigabyte.code == Some("E34")
-          && Dozen.code == Some("DZN"))
-  }
-  test("measure: hectare, the binary family, and consumer measures carry no code") {
-    assert
-      (
-        Hectare.code == None && Gibibyte.code == None && Measure[Sacks]("sack50", 50).code == None
-          && Hectare(2).in(SquareMetre).measure.code == Some("MTK"))
-  }
+  test("negation and scaling keep the measure"):
+    assertEquals(-Kilogram(2), Kilogram(-2))
+    assertEquals(Each(6) * 4, Each(24))
+    assertEquals(Kilogram(2) * Ratio(1, 4), Kilogram(Ratio(1, 2)))
+    assert(Each(0).isZero)
+    assert(!Each(1).isZero)
 
-  test("datetime: plus a duration") {
-    assertEquals(slot.plus(Minute(45)).map(_.value), Right("2026-07-26T15:15:00"))
-  }
-  test("datetime: day carry") {
-    assertEquals(DateTime.parse("2026-07-26T23:30:00").toOption.get.plus(Hour(1)).map(_.value), Right("2026-07-27T00:30:00"))
-  }
-  test("datetime: the weekend hire measures in hours") {
-    assertEquals
-      (DateTime
-         .parse("2026-07-24T17:00:00")
-         .toOption
-         .get
-         .until(DateTime.parse("2026-07-27T09:00:00").toOption.get)
-         .in(Hour)
-         .amount,
-       Ratio(64))
-  }
-  test("datetime: sub-second addition is the caller's rounding decision") {
-    assert(slot.plus(Second(Ratio(1, 2))).isLeft)
-  }
-  test("window: a civil window measures its own length") {
-    assertEquals
-      (
-        Window
-          .of(DateTime.parse("2026-07-24T17:00:00").toOption.get, DateTime.parse("2026-07-27T09:00:00").toOption.get)
-          .map(_.length.in(Hour).amount),
-        Right(Ratio(64))
-      )
-  }
-  test("window: an instant window measures in whole seconds, a moment window to the nanosecond") {
-    assert
-      (
-        Window.of(Instant.seconds(10), Instant.seconds(70)).map(_.length.in(Minute).amount) == Right(Ratio(1))
-          && Window.of(Moment.of(1, 0), Moment.of(1, 5)).map(_.length.in(Measure.Nanosecond).amount) == Right(Ratio(5)))
-  }
+  test("a measure takes an amount as an integer, a long, a decimal or a ratio, exactly"):
+    assertEquals(Kilogram(BigDecimal("0.1")).amount, Ratio(1, 10))
+    assertEquals(Byte(5368709120L).amount, Ratio(5368709120L))
+    assert(Byte(5368709120L) =~ Gibibyte(5))
+    assertEquals(Each(Ratio(9, 2)).amount, Ratio(9, 2))
 
-  test("quantity: consumer-minted kind") {
-    assertEquals(Measure[Sacks]("sack50", 50)(2).base, Ratio(100))
-  }
+  test("a binary floating-point amount or factor does not compile"):
+    refuses(typeCheckErrors("world.quantity.Measure.Kilogram(2.5)"), "binary floating-point cannot carry exact amounts")
+    refuses(typeCheckErrors("world.quantity.Measure.Kilogram(2.5f)"), "binary floating-point cannot carry exact amounts")
+    refuses(typeCheckErrors("world.quantity.Measure.Kilogram(1) * 0.5"), "binary floating-point cannot carry exact amounts")
+    assert(typeChecks("world.quantity.Measure.Kilogram(BigDecimal(\"2.5\"))"))
 
-  test("measure: literal constructor equals its validated form") {
-    assertEquals(Measure[Count]("crate24", 24), Measure.of[Count]("crate24", Ratio(24)).toOption.get)
-  }
-  test("control: a positive measure literal compiles") {
-    assert(typeChecks("world.quantity.Measure[world.quantity.Count](\"crate24\", 24)"))
-  }
-  test("negative: a non-positive measure literal fails compilation") {
-    assert(!typeChecks("world.quantity.Measure[world.quantity.Count](\"bad\", 0)"))
-  }
-  test("negative: a non-constant measure literal is directed to the validated constructor") {
-    assert(!typeChecks("val n = 24; world.quantity.Measure[world.quantity.Count](\"crate24\", n)"))
-  }
-
-  test("control: decimal ratio constructs") {
-    assert(typeChecks("world.Ratio(BigDecimal(\"0.1\"))"))
-  }
-  test("negative: double ratio barred") {
-    assert(!typeChecks("world.Ratio(0.1)"))
-  }
-  test("negative: double quantity barred") {
-    assert(!typeChecks("world.quantity.Measure.Kilogram(2.5)"))
-  }
-  test("negative: double quantity factor barred") {
-    assert(!typeChecks("world.quantity.Measure.Kilogram(1) * 0.5"))
-  }
-
-  test("control: same-kind addition compiles") {
+  test("quantities of one kind combine on the static arm"):
     assert(typeChecks("world.quantity.Measure.Kilogram(1) + world.quantity.Measure.Gram(1)"))
-  }
-  test("negative: cross-kind addition rejected") {
-    assert(!typeChecks("world.quantity.Measure.Kilogram(1) + world.quantity.Measure.Litre(1)"))
-  }
-  test("negative: cross-kind conversion rejected") {
-    assert(!typeChecks("world.quantity.Measure.Kilogram(1).in(world.quantity.Measure.Litre)"))
-  }
-  test("negative: count and mass are distinct") {
-    assert(!typeChecks("world.quantity.Measure.Dozen(1) =~ world.quantity.Measure.Kilogram(12)"))
-  }
-  test("control: matching price total compiles") {
-    assert
-      (
-        typeChecks
-          ("world.Currency.KES(250).per(world.quantity.Measure.Kilogram)" +
-            ".total(world.quantity.Measure.Gram(500), world.Rounding.HalfUp)"))
-  }
-  test("negative: price total of wrong kind rejected") {
-    assert
-      (
-        !typeChecks
-          ("world.Currency.KES(250).per(world.quantity.Measure.Kilogram)" +
-            ".total(world.quantity.Measure.Litre(1), world.Rounding.HalfUp)"))
-  }
+    assert(typeChecks("world.quantity.Measure.Kilogram(1).in(world.quantity.Measure.Pound)"))
 
-  test("duration: the 24-hour day prices billable time") {
-    assertEquals(Measure.Day(1).in(Measure.Hour), Measure.Hour(24))
-  }
-  test("measure: every shipped constant carries an exact positive factor") {
-    assert
+  test("quantities of different kinds do not combine on the static arm"):
+    refuses
       (
-        Vector
-          (
-            Measure.Milligram,
-            Measure.Gram,
-            Measure.Kilogram,
-            Measure.Tonne,
-            Measure.Millilitre,
-            Measure.Litre,
-            Measure.Millimetre,
-            Measure.Centimetre,
-            Measure.Metre,
-            Measure.Pound,
-            Measure.Ounce,
-            Measure.Inch,
-            Measure.Foot,
-            Measure.Yard,
-            Measure.Mile,
-            Measure.Pair,
-            Measure.Dozen,
-            Measure.Gross,
-            Measure.Day,
-            Measure.Hour,
-            Measure.Minute,
-            Measure.Second
-          )
-          .forall(m => m.factor.signum == 1))
-  }
-  test("dimensions: product commutes at the api") {
-    assertEquals(Metre(2) * (Metre(3) * Metre(4)), (Metre(3) * Metre(4)) * Metre(2))
-  }
-  test("ratio: literal integer divisor") {
-    assert(Ratio(6)./(3).exists(_ == Ratio(2)))
-  }
+        typeCheckErrors("world.quantity.Measure.Kilogram(1) + world.quantity.Measure.Litre(1)"),
+        "Required: world.quantity.Quantity[(world.quantity.Kind.Mass"
+      )
+    refuses
+      (
+        typeCheckErrors("world.quantity.Measure.Kilogram(1) + world.quantity.Measure.Metre(1)"),
+        "Required: world.quantity.Quantity[(world.quantity.Kind.Mass"
+      )
+    refuses
+      (typeCheckErrors("world.quantity.Measure.Kilogram(1).in(world.quantity.Measure.Litre)"),
+       "Required: world.quantity.Measure[(world.quantity.Kind.Mass")
+    refuses
+      (
+        typeCheckErrors("world.quantity.Measure.Dozen(1) =~ world.quantity.Measure.Kilogram(12)"),
+        "Required: world.quantity.Quantity[(world.quantity.Kind.Count"
+      )
+    refuses
+      (typeCheckErrors("world.quantity.Measure.Joule(1) + world.quantity.Measure.Bit(1)"),
+       "Required: world.quantity.Quantity[(world.quantity.Kind.Energy")
+    refuses
+      (
+        typeCheckErrors("world.quantity.Measure.Hour(1) < world.quantity.Measure.Metre(1)"),
+        "Required: world.quantity.Quantity[(world.quantity.Kind.Duration"
+      )
 
-  test("blocks: consumption fills the blocks marginally") {
-    assert
+  test("quantities on the dynamic arm have no order, since their kinds may differ"):
+    refuses
       (
-        power.total(KilowattHour(120), Rounding.HalfUp) == Right(Currency.KES(2000))
-          && power.charges(KilowattHour(120), Rounding.HalfUp)
-          == Right(Vector(Currency.KES(600), Currency.KES(1400))))
-  }
-  test("blocks: bounds are inclusive and zero consumption is zero") {
-    assert
-      (
-        power.total(KilowattHour(50), Rounding.HalfUp) == Right(Currency.KES(600))
-          && power.charges(KilowattHour(0), Rounding.HalfUp) == Right(Vector.empty)
-          && power.total(KilowattHour(0), Rounding.HalfUp) == Right(Currency.KES(0)))
-  }
-  test("blocks: the total rounds once over the exact sum") {
-    val fractional = Blocks
-      .of(Each, Blocks.upTo(Ratio(1), Currency.KES(BigDecimal("0.335"))), Blocks.upTo(Ratio(2), Currency.KES(BigDecimal("0.335"))))
-      .toOption
-      .get
-    assert
-      (
-        fractional.total(Each(2), Rounding.HalfUp) == Right(Currency.KES(BigDecimal("0.67")))
-          && fractional
-            .charges(Each(2), Rounding.HalfUp)
-            .map(_.foldLeft(Money.zero[Currency.KES])(_ + _))
-          == Right(Currency.KES(BigDecimal("0.68"))))
-  }
-  test("blocks: outside a capped tariff is typed both ways") {
-    val hire = Blocks.of(Hour, Blocks.upTo(Ratio(2), Currency.KES(100)), Blocks.upTo(Ratio(8), Currency.KES(50))).toOption.get
-    assert
-      (
-        hire.total(Hour(9), Rounding.HalfUp) == Left(Blocks.Outside.Above)
-          && hire.total(Hour(-1), Rounding.HalfUp) == Left(Blocks.Outside.Below)
-          && hire.total(Hour(8), Rounding.HalfUp) == Right(Currency.KES(500)))
-  }
-  test("blocks: descending bounds and a misplaced open block cannot construct") {
-    assert
-      (
-        Blocks.of(Each, Blocks.upTo(Ratio(5), Currency.KES(10)), Blocks.upTo(Ratio(3), Currency.KES(5)))
-          == Left(Blocks.Invalid.Order(Ratio(3)))
-          && Blocks.of(Each, Blocks.open(Currency.KES(10)), Blocks.upTo(Ratio(3), Currency.KES(5)))
-          == Left(Blocks.Invalid.Open))
-  }
-  test("instant: elapsed time is a quantity the price algebra consumes") {
-    assert
-      (
-        Instant.seconds(1000).until(Instant.seconds(4500)) == Second(3500)
-          && Currency
-            .KES(1500)
-            .per(Hour)
-            .total(Instant.seconds(0).until(Instant.seconds(5400)), Rounding.HalfUp)
-          == Currency.KES(2250))
-  }
-  test("instant: duration arithmetic carries the whole-second boundary") {
-    assert
-      (
-        Instant.seconds(100).plus(Minute(2)) == Right(Instant.seconds(220))
-          && Instant.seconds(100).plus(Second(Ratio(1, 2))).isLeft)
-  }
+        typeCheckErrors("summon[Ordering[world.quantity.Quantity[world.quantity.Kind]]]"),
+        "No given instance of type Ordering[world.quantity.Quantity[world.quantity.Kind]]"
+      )
 
-  test("breaks: the containing row prices the whole quantity") {
-    assert
-      (
-        freight.charge(Kilogram(3), Rounding.HalfUp) == Right(Currency.KES(500))
-          && freight.charge(Kilogram(10), Rounding.HalfUp) == Right(Currency.KES(900)))
-  }
-  test("breaks: the volume boundary is the card's own semantics") {
-    assert
-      (
-        freight.charge(Kilogram(5), Rounding.HalfUp) == Right(Currency.KES(500))
-          && freight.charge(Kilogram(BigDecimal("5.5")), Rounding.HalfUp) == Right(Currency.KES(495)))
-  }
-  test("breaks: beyond the card and negative weights are typed") {
-    assert
-      (
-        freight.charge(Kilogram(40), Rounding.HalfUp) == Left(Breaks.Outside.Above)
-          && freight.charge(Kilogram(-1), Rounding.HalfUp) == Left(Breaks.Outside.Below))
-  }
+  test("length by length is area, and area by length is volume, either way round"):
+    assertEquals(Metre(3) * Metre(2), SquareMetre(6))
+    assertEquals(Centimetre(30) * Centimetre(30), SquareMetre(Ratio(9, 100)))
+    assert((SquareMetre(6) * Metre(2)) =~ Litre(12000))
+    assertEquals(Metre(2) * SquareMetre(6), CubicMetre(12))
+    assertEquals(Centimetre(120) * Centimetre(80) * Centimetre(150), CubicMetre(Ratio(36, 25)))
+    assert(Metre(100) * Metre(100) =~ Hectare(1))
 
-  test("breaks: descending bounds cannot construct") {
-    assert
-      (
-        Breaks.of
-          (Measure.Kilogram,
-           Breaks.upTo(Ratio(30), Breaks.Charge.Flat(Currency.KES(500))),
-           Breaks.upTo(Ratio(5), Breaks.Charge.PerUnit(Currency.KES(90)))) match
-          case Left(_: Breaks.Invalid.Order) => true
-          case _                             => false)
-  }
-  test("breaks: an open row before the last cannot construct") {
-    assert
-      (
-        Breaks.of
-          (Measure.Kilogram,
-           Breaks.open(Breaks.Charge.PerUnit(Currency.KES(90))),
-           Breaks.upTo(Ratio(5), Breaks.Charge.Flat(Currency.KES(500)))) match
-          case Left(Breaks.Invalid.Open) => true
-          case _                         => false)
-  }
-  test("breaks: the open row prices the unbounded tail") {
-    val card = Breaks
-      .of
-        (Measure.Kilogram,
-         Breaks.upTo(Ratio(5), Breaks.Charge.Flat(Currency.KES(500))),
-         Breaks.open(Breaks.Charge.PerUnit(Currency.KES(90))))
-      .toOption
-      .get
-    assertEquals(card.charge(Measure.Kilogram(40), Rounding.HalfUp), Right(Currency.KES(BigDecimal("3600.00"))))
-  }
+  test("on the dynamic arm, quantities of one kind add and two kinds are a typed mismatch"):
+    val lines = deployment.lines
+    assertEquals((lines(0) + lines(1)).map(_.base), Right(Ratio(51)))
+    assertEquals(lines(1) + lines(0), Right(deployment.crate(51).dynamic))
+    assertEquals(lines(0) + lines(2), Left(Kind.Error.Mismatch(deployment.crates, deployment.bales)))
+    assertEquals(lines(2) + lines(0), Left(Kind.Error.Mismatch(deployment.bales, deployment.crates)))
 
-  test("duration: sub-second measures convert exactly and carry their codes") {
-    assert
-      (
-        Measure.Millisecond(1500).in(Measure.Second).amount == Ratio.make(3, 2)
-          && Measure.Nanosecond(1).in(Measure.Microsecond).amount == Ratio.make(1, 1000)
-          && Measure.Millisecond.code == Some("C26")
-          && Measure.Microsecond.code == Some("B98")
-          && Measure.Nanosecond.code == Some("C47"))
-  }
-  test("measure: the square foot converts exactly and squares with the foot") {
-    assert
-      (
-        Measure.SquareFoot(1000).in(Measure.SquareMetre).amount == Ratio.make(9290304L, 100000L)
-          && Measure.SquareFoot(1).in(Measure.SquareMetre).amount
-          == Measure.Foot(1).in(Measure.Metre).amount * Measure.Foot(1).in(Measure.Metre).amount
-          && Measure.SquareFoot.code == Some("FTK"))
-  }
-  test("moment: spans price through the algebra and advance at the nanosecond") {
-    assert
-      (
-        Moment.of(1, 500000000).until(Moment.of(3, 250000000)).in(Measure.Millisecond).amount == Ratio(1750)
-          && Moment.of(1, 0).plus(Measure.Microsecond(1)) == Right(Moment.of(1, 1000))
-          && Moment.of(0, 0).plus(Measure.Nanosecond(Ratio.make(1, 2))).isLeft
-          && Moment.of(1, 999999999).plus(Measure.Nanosecond(1)) == Right(Moment.of(2, 0)))
-  }
+  test("on the dynamic arm, quantities of one kind subtract and two kinds are a typed mismatch"):
+    val lines = deployment.lines
+    assertEquals(lines(0) - lines(1), Right(deployment.crate24(Ratio(15, 8)).dynamic))
+    assertEquals(lines(0) - lines(2), Left(Kind.Error.Mismatch(deployment.crates, deployment.bales)))
+
+  test("on the dynamic arm, a quantity converts to a measure of its kind and not another"):
+    val lines = deployment.lines
+    assertEquals(lines(0).in(deployment.crate.dynamic), Right(deployment.crate(48).dynamic))
+    assertEquals(lines(2).in(deployment.crate24.dynamic), Left(Kind.Error.Mismatch(deployment.bales, deployment.crates)))
+    assertEquals(Quantity.in(lines(1), deployment.crate24.dynamic), Right(deployment.crate24(Ratio(1, 8)).dynamic))
+    assertEquals(Quantity.in(Kilogram(1).dynamic, Litre.dynamic), Left(Kind.Error.Mismatch(Kind.Mass, Kind.Volume)))
+
+  test("a dynamic quantity re-enters its static kind and no other"):
+    assertEquals(Kilogram(2).dynamic.in[Kind.Mass], Some(Kilogram(2)))
+    assertEquals(Kilogram(2).dynamic.in[Kind.Length], None)
+    assertEquals(deployment.lines(0).in[deployment.crates.type], Some(deployment.crate24(2)))
+    assertEquals(deployment.lines(2).in[deployment.crates.type], None)
+
+  test("a deployment's own kind composes with the whole algebra"):
+    val sack = Measure(deployment.sacks, "sack50", 50)
+    val small = Measure(deployment.sacks, "sack25", 25)
+    assertEquals(sack(2).base, Ratio(100))
+    assertEquals(sack(1) + small(3), sack(Ratio(5, 2)))
+    assert(small(2) =~ sack(1))
+
+  property("a quantity converted to another measure of its kind and back is the same quantity"):
+    forAll(generators.massQuantity, generators.mass) { (q, m) =>
+      assertEquals(q.in(m).in(q.measure), q)
+      assert(q.in(m) =~ q)
+    }
+
+  property("addition commutes in magnitude, and subtracting what was added restores the quantity"):
+    forAll(generators.massQuantity, generators.massQuantity) { (a, b) =>
+      assert((a + b) =~ (b + a))
+      assertEquals((a + b) - b, a)
+      assertEquals((a + b).measure, a.measure)
+    }
+
+  property("the order of quantities agrees with their equivalence"):
+    forAll(generators.massQuantity, generators.massQuantity) { (a, b) =>
+      assertEquals(Ordering[Quantity[Kind.Mass]].compare(a, b) == 0, a =~ b)
+      assertEquals(a < b, b > a)
+      assertEquals(a <= b, !(a > b))
+    }
+
+  property("the dynamic arm agrees with the static arm over one kind"):
+    forAll(generators.massQuantity, generators.massQuantity) { (a, b) =>
+      assertEquals(a.dynamic + b.dynamic, Right((a + b).dynamic))
+      assertEquals(a.dynamic - b.dynamic, Right((a - b).dynamic))
+      assertEquals(a.dynamic.in(b.measure.dynamic), Right(a.in(b.measure).dynamic))
+    }
 end QuantitySuite

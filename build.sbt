@@ -1,6 +1,6 @@
 scalaVersion := Libraries.scala3
 organization := "africa.shuwari"
-description := "Concepts commerce runs on - civil time, places and locales, money, quantities, etc - in Scala"
+description := "Real-world concepts - civil time, places and jurisdictions, identifiers, quantities, and network names - as Scala types"
 homepage := Some(uri("https://github.com/shuwariafrica/world"))
 startYear := Some(2023)
 semanticdbEnabled := true
@@ -14,62 +14,52 @@ apacheLicensed
 Shuwari.organisationSettings
 formattingSettings
 
-// Every matrix row presents the same source files to its own copy of the rewriting tasks;
-// causing issues with two rows rewriting one file at once. We attach a tag and limit.
-val rewrite = Tags.Tag("rewrite")
-
-Global / concurrentRestrictions += Tags.limit(rewrite, 1)
-
-def rewriteSettings: List[Setting[?]] = List(
-  Compile / scalafmt := (Compile / scalafmt).tag(rewrite).value,
-  Test / scalafmt := (Test / scalafmt).tag(rewrite).value,
-  Compile / scalafix := (Compile / scalafix).tag(rewrite).evaluated,
-  Test / scalafix := (Test / scalafix).tag(rewrite).evaluated,
-  Compile / headerCreate := (Compile / headerCreate).tag(rewrite).value,
-  Test / headerCreate := (Test / headerCreate).tag(rewrite).value
-)
-
 val `world-core` =
   projectMatrix
     .in(file("modules/core"))
-    .settings(description := "Civil time, exact rationals, calendars, and the scheme concept.")
+    .settings(description := "Civil time and zones, calendars and counting, exact ratios, identifier schemes, places and jurisdictions, and statutory rules.")
     .settings(compilerSettings)
-    .settings(rewriteSettings)
     .settings(unitTestSettings)
     .settings(publishSettings)
     .settings(Compat.settings)
+    .settings(Compat.compatBaselines := List("0.1.0"))
     .settings(libraryDependencies += Libraries.boilerplate)
-    .jvmPlatform(Seq(Libraries.scala3))
-    .jsPlatform(Seq(Libraries.scala3), jsSettings)
-    .snxPlatform(Seq(Libraries.scala3), nativeSettings)
-
-val world =
-  projectMatrix
-    .in(file("modules/world"))
-    .dependsOn(`world-core`)
-    .settings(description := "Places, languages, scripts, locales, and currencies.")
-    .settings(compilerSettings)
-    .settings(rewriteSettings)
-    .settings(unitTestSettings)
-    .settings(publishSettings)
-    .settings(Compat.settings)
-    .settings(Data.registers)
     .settings(libraryDependencies += Libraries.`boilerplate-testkit` % Test)
+    .settings(Budgets(classfiles = 2354000L, nir = 2581000L))
+    .settings(CaseFold.settings)
+    .settings(Invisible.settings)
+    // The locale suite sets the JVM's default locale.
+    .jvmPlatform(Seq(Libraries.scala3), Isolated("world.LocaleDigitsSuite"))
+    .jsPlatform(Seq(Libraries.scala3), jsSettings)
+    .snxPlatform(Seq(Libraries.scala3), nativeSettings)
+
+val `world-net` =
+  projectMatrix
+    .in(file("modules/net"))
+    .dependsOn(`world-core`)
+    .settings(
+      description := "Internet addresses, zones, ports, endpoints, networks, MAC addresses, domain names, hosts, origins, and media types.")
+    .settings(compilerSettings)
+    .settings(unitTestSettings)
+    .settings(publishSettings)
+    .settings(Compat.settings)
+    .settings(libraryDependencies += Libraries.`boilerplate-testkit` % Test)
+    .settings(Budgets(classfiles = 527000L, nir = 619000L))
     .jvmPlatform(Seq(Libraries.scala3))
     .jsPlatform(Seq(Libraries.scala3), jsSettings)
     .snxPlatform(Seq(Libraries.scala3), nativeSettings)
 
-val `world-money` =
+val `world-ip4s` =
   projectMatrix
-    .in(file("modules/money"))
-    .dependsOn(`world-core`, world)
-    .settings(description := "Monetary amounts, rates, tax, and exact allocation.")
+    .in(file("modules/ip4s"))
+    .dependsOn(`world-net`)
+    .settings(description := "Lossless conversions between world-net's values and ip4s's.")
     .settings(compilerSettings)
-    .settings(rewriteSettings)
     .settings(unitTestSettings)
     .settings(publishSettings)
     .settings(Compat.settings)
-    .settings(Data.monetary)
+    .settings(libraryDependencies += Libraries.ip4s)
+    .settings(Budgets(classfiles = 28000L, nir = 32000L))
     .jvmPlatform(Seq(Libraries.scala3))
     .jsPlatform(Seq(Libraries.scala3), jsSettings)
     .snxPlatform(Seq(Libraries.scala3), nativeSettings)
@@ -77,142 +67,24 @@ val `world-money` =
 val `world-quantity` =
   projectMatrix
     .in(file("modules/quantity"))
-    .dependsOn(`world-core`, world, `world-money`)
-    .settings(description := "Measurement kinds, units, quantities, unit prices, and tariffs.")
+    .dependsOn(`world-core`)
+    .settings(description := "Kinds of quantity, measures and their code lists, and exact quantity arithmetic.")
     .settings(compilerSettings)
-    .settings(rewriteSettings)
     .settings(unitTestSettings)
     .settings(publishSettings)
     .settings(Compat.settings)
-    .jvmPlatform(Seq(Libraries.scala3))
-    .jsPlatform(Seq(Libraries.scala3), jsSettings)
-    .snxPlatform(Seq(Libraries.scala3), nativeSettings)
-
-val `world-id` =
-  projectMatrix
-    .in(file("modules/id"))
-    .dependsOn(`world-core`, world)
-    .settings(description := "Bank, telephone, and internet identifiers.")
-    .settings(compilerSettings)
-    .settings(rewriteSettings)
-    .settings(unitTestSettings)
-    .settings(publishSettings)
-    .settings(Compat.settings)
-    .settings(Data.identifiers)
+    .settings(Compat.compatBaselines := List("0.1.0"))
     .settings(libraryDependencies += Libraries.`boilerplate-testkit` % Test)
+    .settings(Budgets(classfiles = 180000L, nir = 188000L))
     .jvmPlatform(Seq(Libraries.scala3))
     .jsPlatform(Seq(Libraries.scala3), jsSettings)
     .snxPlatform(Seq(Libraries.scala3), nativeSettings)
-
-val `world-address` =
-  projectMatrix
-    .in(file("modules/address"))
-    .dependsOn(`world-core`, world, `world-quantity`)
-    .settings(description := "Structured postal addresses and geographic coordinates.")
-    .settings(compilerSettings)
-    .settings(rewriteSettings)
-    .settings(unitTestSettings)
-    .settings(publishSettings)
-    .settings(Compat.settings)
-    .settings(Data.addressing)
-    .settings(libraryDependencies += Libraries.`boilerplate-testkit` % Test)
-    .jvmPlatform(Seq(Libraries.scala3))
-    .jsPlatform(Seq(Libraries.scala3), jsSettings)
-    .snxPlatform(Seq(Libraries.scala3), nativeSettings)
-
-val `world-party` =
-  projectMatrix
-    .in(file("modules/party"))
-    .dependsOn(`world-core`, world, `world-id` % "compile->compile;test->test", `world-address`)
-    .settings(description := "Names, organisations, and the parties a document addresses.")
-    .settings(compilerSettings)
-    .settings(rewriteSettings)
-    .settings(unitTestSettings)
-    .settings(publishSettings)
-    .settings(Compat.settings)
-    .jvmPlatform(Seq(Libraries.scala3))
-    .jsPlatform(Seq(Libraries.scala3), jsSettings)
-    .snxPlatform(Seq(Libraries.scala3), nativeSettings)
-
-val `world-text` =
-  projectMatrix
-    .in(file("modules/text"))
-    .dependsOn(
-      `world-core`,
-      world,
-      `world-money`,
-      `world-quantity`,
-      `world-address`,
-      `world-id` % "compile->compile;test->test",
-      `world-party`
-    )
-    .settings(description := "Locale-correct presentation of world's values.")
-    .settings(compilerSettings)
-    .settings(rewriteSettings)
-    .settings(unitTestSettings)
-    .settings(publishSettings)
-    .settings(Compat.settings)
-    .jvmPlatform(Seq(Libraries.scala3))
-    .jsPlatform(Seq(Libraries.scala3), jsSettings)
-    .snxPlatform(Seq(Libraries.scala3), nativeSettings)
-
-val `world-jdk` =
-  projectMatrix
-    .in(file("modules/jdk"))
-    .dependsOn(`world-core`, world, `world-quantity`)
-    .settings(description := "Boundary conversions between world's values and the JDK's own vocabulary.")
-    .settings(compilerSettings)
-    .settings(rewriteSettings)
-    .settings(unitTestSettings)
-    .settings(publishSettings)
-    .settings(Compat.settings)
-    .settings(Data.boundary)
-    .settings(libraryDependencies += Libraries.`boilerplate-testkit` % Test)
-    .jvmPlatform(Seq(Libraries.scala3))
-
-val `world-data` =
-  projectMatrix
-    .in(file("modules/data"))
-    .settings(description := "Curated source data compiled into world's artefacts.")
-    .settings(compilerSettings)
-    .settings(rewriteSettings)
-    .settings(publishSettings)
-    .settings(Compat.settings)
-    .settings(Data.curation)
-    .jvmPlatform(Seq(Libraries.scala3))
-
-val `sbt-world` =
-  projectMatrix
-    .in(file("modules/sbt-world"))
-    .enablePlugins(SbtPlugin)
-    .settings(description := "Culture, zone, and message code generation for builds that consume world.")
-    .settings(compilerSettings)
-    .settings(rewriteSettings)
-    .settings(unitTestSettings)
-    .settings(publishSettings)
-    .settings(scriptedSettings)
-    .settings(
-      Compile / sourceGenerators += Def.task {
-        val target = (Compile / sourceManaged).value / "world" / "sbt" / "BuildInfo.scala"
-        IO.write(
-          target,
-          s"""package world.sbt
-             |
-             |private[sbt] object BuildInfo:
-             |  inline val version = "${version.value}"
-             |""".stripMargin
-        )
-        Seq(target)
-      }.taskValue
-    )
-    .jvmPlatform(Seq(_root_.world.sbt.build.MetaBuildInfo.sbtScalaVersion))
 
 val `world-site` =
   project
     .in(file("docs"))
     .enablePlugins(WorldUnidocPlugin)
     .settings(publish / skip := true)
-    .settings(rewriteSettings)
     .settings(scalaVersion := Libraries.scala3)
     // sbt-mdoc 2.10.0 resolves only `-Xplugin:` virtual paths, so a SemanticDB target reaches mdoc's
     // compiler as a literal `${OUT}/...` and lands in the working directory. Nothing reads the site's
@@ -220,26 +92,16 @@ val `world-site` =
     .settings(semanticdbEnabled := false)
     .dependsOn(
       `world-core`.jvm(Libraries.scala3),
-      world.jvm(Libraries.scala3),
-      `world-money`.jvm(Libraries.scala3),
-      `world-quantity`.jvm(Libraries.scala3),
-      `world-id`.jvm(Libraries.scala3),
-      `world-address`.jvm(Libraries.scala3),
-      `world-party`.jvm(Libraries.scala3),
-      `world-text`.jvm(Libraries.scala3),
-      `world-jdk`.jvm(Libraries.scala3)
+      `world-net`.jvm(Libraries.scala3),
+      `world-ip4s`.jvm(Libraries.scala3),
+      `world-quantity`.jvm(Libraries.scala3)
     )
     .settings(
       ScalaUnidoc / unidoc / unidocProjectFilter := inProjects(
         `world-core`.jvm(Libraries.scala3),
-        world.jvm(Libraries.scala3),
-        `world-money`.jvm(Libraries.scala3),
-        `world-quantity`.jvm(Libraries.scala3),
-        `world-id`.jvm(Libraries.scala3),
-        `world-address`.jvm(Libraries.scala3),
-        `world-party`.jvm(Libraries.scala3),
-        `world-text`.jvm(Libraries.scala3),
-        `world-jdk`.jvm(Libraries.scala3)
+        `world-net`.jvm(Libraries.scala3),
+        `world-ip4s`.jvm(Libraries.scala3),
+        `world-quantity`.jvm(Libraries.scala3)
       )
     )
 
@@ -248,18 +110,7 @@ val `world-jvm` =
     .in(file(".jvm"))
     .jvmPlatform(Seq(Libraries.scala3))
     .settings(publish / skip := true)
-    .aggregate(
-      `world-core`,
-      world,
-      `world-money`,
-      `world-quantity`,
-      `world-id`,
-      `world-address`,
-      `world-party`,
-      `world-text`,
-      `world-jdk`,
-      `world-data`
-    )
+    .aggregate(`world-core`, `world-net`, `world-ip4s`, `world-quantity`)
 
 val `world-js` =
   projectMatrix
@@ -267,16 +118,7 @@ val `world-js` =
     .jsPlatform(Seq(Libraries.scala3), jsSettings)
     .defaultAxes(VirtualAxis.js, VirtualAxis.scalaABIVersion(Libraries.scala3))
     .settings(publish / skip := true)
-    .aggregate(
-      `world-core`,
-      world,
-      `world-money`,
-      `world-quantity`,
-      `world-id`,
-      `world-address`,
-      `world-party`,
-      `world-text`
-    )
+    .aggregate(`world-core`, `world-net`, `world-ip4s`, `world-quantity`)
 
 val `world-native` =
   projectMatrix
@@ -284,22 +126,66 @@ val `world-native` =
     .snxPlatform(Seq(Libraries.scala3), nativeSettings)
     .defaultAxes(SNX.axis, VirtualAxis.scalaABIVersion(Libraries.scala3))
     .settings(publish / skip := true)
-    .aggregate(
-      `world-core`,
-      world,
-      `world-money`,
-      `world-quantity`,
-      `world-id`,
-      `world-address`,
-      `world-party`,
-      `world-text`
+    .aggregate(`world-core`, `world-net`, `world-ip4s`, `world-quantity`)
+
+// Programs linked as a consumer's release build links world's NIR, which `world-linked/linked`
+// holds to world's own code linking no formatter, no arbitrary-precision arithmetic and no regular-
+// expression engine, and to a size bound for each program.
+val `world-linked` =
+  projectMatrix
+    .in(file("modules/linked"))
+    .dependsOn(`world-net`, `world-quantity`)
+    .settings(compilerSettings)
+    .settings(headerSettings)
+    .settings(publish / skip := true)
+    .snxPlatform(
+      Seq(Libraries.scala3),
+      Linked(
+        floor = "linked.floor",
+        // Bytes over the floor, each bound set at its program's measured size with about a fifth's headroom.
+        programs = List(
+          Linked.Program("linked.endpoint", Some(176000L)),
+          Linked.Program("linked.mac", Some(40000L)),
+          Linked.Program("linked.host", Some(148000L)),
+          Linked.Program("linked.guard", Some(176000L)),
+          Linked.Program("linked.origin", Some(200000L)),
+          Linked.Program("linked.media", Some(200000L)),
+          Linked.Program("linked.all", Some(736000L)),
+          Linked.Program("linked.texts", Some(1330000L)),
+          Linked.Program("linked.sets", Some(1470000L)),
+          Linked.Program("linked.reads", Some(2330000L)),
+          Linked.Program("linked.zones", Some(1800000L)),
+          // A quantity's amount is an exact ratio of two `BigInt`s, so every program over world-quantity
+          // links `java.math.BigInteger`; the program holds its paths to the other two refusals.
+          Linked.Program("linked.quantity", Some(975000L), List("java.math.BigInteger"))
+        )
+      )
     )
+    .defaultAxes(SNX.axis, VirtualAxis.scalaABIVersion(Libraries.scala3))
+
+// world-ip4s's conversions as a consumer links them, measured over a floor linked from the same
+// classpath, since ip4s's own dependencies weigh on every program that has them.
+val `world-linked-ip4s` =
+  projectMatrix
+    .in(file("modules/linked-ip4s"))
+    .dependsOn(`world-ip4s`)
+    .settings(compilerSettings)
+    .settings(headerSettings)
+    .settings(publish / skip := true)
+    .snxPlatform(
+      Seq(Libraries.scala3),
+      // ip4s's companions build their regular expressions when first touched, so every program converting to
+      // its types links the engine. `linked.reads` holds world-net's own address readers, without ip4s, to none.
+      // The bound is bytes over the floor, set as world-linked's are.
+      Linked(floor = "linked.floor", programs = List(Linked.Program("linked.conversion", Some(1500000L), List("java.util.regex"))))
+    )
+    .defaultAxes(SNX.axis, VirtualAxis.scalaABIVersion(Libraries.scala3))
 
 val `world-root` =
   projectMatrix
     .in(file("."))
     .settings(publish / skip := true)
-    .aggregate(`world-jvm`, `world-js`, `world-native`)
+    .aggregate(`world-jvm`, `world-js`, `world-native`, `world-linked`, `world-linked-ip4s`)
 
 def compilerOptions = List(
   "-Yexplicit-nulls",
@@ -324,12 +210,12 @@ def nativeSettings: List[Setting[?]] = List(
   // On Windows the GC commits its metadata in proportion to the maximum heap, physical memory by default, and every
   // test binary of a run is alive at once. Retire once Scala Native commits that metadata on demand.
   Test / test / envVars += "GC_MAXIMUM_HEAP_SIZE" -> "128m"
-)
+) ++ Rewrite.platform
 
 // The fully optimised stage is the one a consumer's production bundle is linked with.
 def jsSettings: List[Setting[?]] = List(
   Test / scalaJSStage := FullOptStage
-)
+) ++ Rewrite.platform
 
 def formattingSettings = List(
   scalafmtDetailedError := true,
@@ -339,33 +225,6 @@ def formattingSettings = List(
 def unitTestSettings: List[Setting[?]] = List(
   libraryDependencies += Libraries.munit % Test,
   testFrameworks += new TestFramework("munit.Framework")
-)
-
-// A scripted fixture resolves the plugin and the library artefacts from the local repository, so every artefact its
-// generated code compiles against is published there first. The plugin itself does not depend on the library - it
-// writes code that does - so `scriptedDependencies` cannot reach these through the project graph.
-def scriptedSettings: List[Setting[?]] = List(
-  scriptedBufferLog := false,
-  scriptedLaunchOpts ++= List(
-    "-Xmx2G",
-    "-Xss4M",
-    s"-Dplugin.version=${(LocalRootProject / Keys.version).value}",
-    s"-Dworld.version=${(LocalRootProject / Keys.version).value}",
-    s"-Dworld.scala.version=${Libraries.scala3}",
-    s"-Dsbt.boot.directory=${file(sys.props("user.home")) / ".sbt" / "boot"}"
-  ),
-  scriptedDependencies := {
-    scriptedDependencies.value
-    (`world-core`.jvm(Libraries.scala3) / publishLocal).value
-    (world.jvm(Libraries.scala3) / publishLocal).value
-    (`world-money`.jvm(Libraries.scala3) / publishLocal).value
-    (`world-quantity`.jvm(Libraries.scala3) / publishLocal).value
-    (`world-id`.jvm(Libraries.scala3) / publishLocal).value
-    (`world-address`.jvm(Libraries.scala3) / publishLocal).value
-    (`world-party`.jvm(Libraries.scala3) / publishLocal).value
-    (`world-text`.jvm(Libraries.scala3) / publishLocal).value
-    (`world-data`.jvm(Libraries.scala3) / publishLocal).value
-  }
 )
 
 def manifestSettings = packageOptions += Package.ManifestAttributes(
@@ -387,25 +246,28 @@ def licenceSettings = List(
   }.taskValue
 )
 
-def publishSettings = licenceSettings ++ {
+def headerSettings: List[Setting[?]] =
   import java.time.Year
-  List[Setting[?]](
-    manifestSettings,
+  List(
     headerLicense := {
       val start = startYear.value.get
       val current: Int = Year.now.getValue
       val developmentTimeline = if start == current then s"$current" else s"$start, $current"
       Some(HeaderLicense.ALv2(developmentTimeline, "Ali Rashid."))
     },
-    headerEmptyLine := false,
+    headerEmptyLine := false
+  )
+
+def publishSettings = licenceSettings ++ headerSettings ++
+  List[Setting[?]](
+    manifestSettings,
     publishTo := {
-      if (isSnapshot.value) Some("central-snapshots".at("https://central.sonatype.com/repository/maven-snapshots/"))
+      if isSnapshot.value then Some("central-snapshots".at("https://central.sonatype.com/repository/maven-snapshots/"))
       else localStaging.value
     },
     pomIncludeRepository := (_ => false),
     publishMavenStyle := true
   )
-}
 
 addCommandAlias("format", "scalafixAll; scalafmtAll; scalafmtSbt; headerCreateAll")
 

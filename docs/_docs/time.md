@@ -1,344 +1,202 @@
 ---
-title: Civil time and calendars
+title: Civil time and the timeline
 ---
 
-Civil time is time as a document states it: a date on an invoice, a closing time on a
-notice, a birth date on an identity record. It carries no zone, and `world` keeps it that
-way - a zone is a separate concern, applied deliberately, not smuggled in by a default.
+`world-core` keeps two kinds of time apart. Civil time is what a document states: a date on an
+invoice, a closing time on a notice, a birth date on an identity record. It carries no zone. The
+timeline is what a clock measures: an instant, a nanosecond timestamp, an RFC 3339 stamp. A
+[zone](#zones) is what joins them, and it is always named where it is used.
 
 ```scala mdoc:silent
 import world.*
 ```
 
-## Dates
+## Dates and times from documents
 
-A date is validated once, at construction. A constant is checked while the build runs, so
-a fixture pays no `Either` ceremony for a value the compiler can already see is a date:
+A literal is checked while the build compiles, so `Date("2023-02-29")` is a compile error, not a
+test failure. Text and numbers known only at run time go through `parse` and `of`, which return
+the refusal as a value naming the constraint the input broke:
 
 ```scala mdoc
 Date(2026, 7, 23).value
-```
-
-`Date("2023-02-29")` fails the build rather than the test run. Runtime input goes through
-the validating constructors instead, and comes back as a value you can branch on:
-
-```scala mdoc
 Date.of(2023, 2, 29)
-
 Date.parse("2026-07-23").map(_.weekday)
+Date.parse("2026-7-23")
 ```
 
-## Arithmetic states its policy
+`parse` reads the ISO 8601 extended form only: `2026-07-23`, `14:30:05`, `2026-07-23T14:30:05`,
+`2026-07`. Ordinal and week dates are refused, and so is any digit that is not ASCII. `value` writes
+the same form back, whatever the platform's default locale.
 
-Adding a month to the 31st has two defensible answers, and `world` will not pick one for
-you: the policy is a parameter, so the reader of the call site can see which was chosen.
+A time of day admits `24:00:00`, the close of a business day, which orders after every other time
+of its day:
 
 ```scala mdoc
-Date(2026, 1, 31).plus(Months(1), Overflow.Constrain).map(_.value)
-
-Date(2026, 1, 31).plus(Months(1), Overflow.Reject).isLeft
+Time.parse("24:00").map(_.value)
+Time(9, 30) == Time("09:30:00")
+DateTime(Date(2026, 7, 23), Time(14, 30)).value
 ```
 
-Ages are their own operation rather than a composition, because composing them is subtly
-wrong: a person born on 29 February attains their anniversary on 28 February in common
-years, which month arithmetic alone does not give you.
+A `YearMonth` is the month a statement, an ageing bucket or a validity row refers to:
+
+```scala mdoc:silent
+val march = YearMonth(2026, 3)
+```
+
+```scala mdoc
+(march.first.value, march.last.value, march.length)
+Date(2026, 7, 23).yearMonth.value
+```
+
+## Arithmetic names its policy
+
+Days and weeks are exact, so they add with the symbols. A result outside years 1 to 9999 is a
+refusal:
+
+```scala mdoc
+(Date(2026, 7, 23) + Days(10)).map(_.value)
+(Date(2026, 7, 23) - Weeks(2)).map(_.value)
+(Date(2026, 12, 25) - Date(2026, 7, 23)).value
+```
+
+A month has no fixed length, so adding months or years takes an `Overflow` policy for the day the
+target month lacks, and the result's type follows the policy: `Constrain` and `Forward` always land
+on a day, `Reject` refuses, and `Skip` lands on none.
+
+```scala mdoc:silent
+val endOfJanuary = Date(2026, 1, 31)
+```
+
+```scala mdoc
+endOfJanuary.plus(Months(1), Overflow.Constrain).map(_.value)
+endOfJanuary.plus(Months(1), Overflow.Forward).map(_.value)
+endOfJanuary.plus(Months(1), Overflow.Reject)
+endOfJanuary.plus(Months(1), Overflow.Skip).map(_.map(_.value))
+```
+
+`Overflow` is open: a policy of your own, the last business day of the month say, is one more
+instance.
+
+Completed months and years between two dates count anniversaries. A 29 February anniversary falls on
+28 February in a common year:
 
 ```scala mdoc
 Date(2008, 2, 29).years(Date(2026, 2, 28))
+Date(2026, 1, 31).months(Date(2026, 2, 28))
+Date(2026, 7, 23).next(Weekday.Monday).map(_.value)
 ```
 
-Where a statute reads that anniversary as 1 March instead, say so explicitly:
+A territory's week rules number weeks the way its calendars and payroll do:
 
 ```scala mdoc
-Date(2008, 2, 29).plus(Days(1)).map(_.years(Date(2026, 2, 28)))
+val iso = Week(Weekday.Monday, 4, Weekday.Saturday, Weekday.Sunday)
+iso.number(Date(2027, 1, 1))
 ```
 
-## Months and end-of-month
+## Periods and windows
 
-`YearMonth` is the bridge that statements, ageing buckets, and payment terms all walk:
-
-```scala mdoc
-Date(2026, 7, 26).yearMonth.last.value
-
-YearMonth.of(2028, 2).map(_.length)
-```
-
-## Week numbering follows the territory
-
-Week one is not the same week everywhere. The rule is the territory's, and it is data:
-
-```scala mdoc
-Territory.GB.week.number(Date(2026, 1, 1))
-
-Territory.GB.week.number(Date(2028, 1, 1))
-
-Territory.US.week.number(Date(2026, 1, 1))
-```
-
-The third answer differs from the second because the United States needs only one day of
-the new year in a week for it to count as the first, where the United Kingdom needs four.
-
-## Times and date-times
-
-`Time` runs to second precision and admits `24:00:00` as the end of a day, which is how
-notices and contracts state a closing time. Constructing a `DateTime` from it normalises
-onto the following midnight, so the two spellings of one instant cannot both exist:
-
-```scala mdoc
-DateTime(Date(2026, 7, 26), Time.of(24, 0, 0).toOption.get).value
-
-DateTime.parse("2026-07-26T14:30:05").map(_.time.value)
-```
-
-## The UTC timeline
-
-A civil date-time is what a document says; an instant is a point on the UTC timeline that
-every machine agrees on. UTC is the one zone whose rules are empty, so moving between the
-two needs no zone machinery and no data:
-
-```scala mdoc
-DateTime(Date(2026, 8, 21), Time.of(12, 0).toOption.get).utc.seconds
-
-Instant.seconds(1787313600L).utc.map(_.value)
-```
-
-Reading a civil label back out is the only direction that can fail, and it fails for the
-one reason the calendar has: the instant falls outside years 1 to 9999.
-
-```scala mdoc
-Instant.seconds(Long.MaxValue).utc.isLeft
-```
-
-## Machine timestamps
-
-An `Instant` counts whole seconds, which is the resolution documents and protocol seams
-work at. File times, audit rows, trace spans, and interaction timings carry nanoseconds,
-and `Moment` is the same timeline at that resolution. Widening loses nothing; narrowing is
-a floor you write:
-
-```scala mdoc
-Moment(Instant.seconds(1787313600L)).value
-
-Moment.nanos(1787313600123456789L).instant.seconds
-```
-
-Ingestion names the clock's own unit rather than inferring it from the magnitude:
-
-```scala mdoc
-Moment.millis(1500).value
-
-Moment.micros(1500000).nanos
-```
-
-The wire form is the second count with an RFC 3339 fraction, trimmed of trailing zeros, so
-a whole-second moment reads exactly as its instant:
-
-```scala mdoc
-Moment.of(7, 0).value
-
-Moment.parse("-0.5").map(_.value)
-```
-
-## Timestamps as a wire writes them
-
-An API payload, a log line, and a database column state a civil time together with the
-offset it was written at. Folding that to an instant on the way in discards the offset,
-and an invoice issued at 12:00+03:00 then shows 09:00Z to the person who issued it.
-`Stamp` carries all three parts and reads onto the timeline on demand:
-
-```scala mdoc
-val issued = Stamp.parse("2026-08-21T12:00:00.123+03:00")
-
-issued.map(_.value)
-
-issued.map(_.instant.seconds)
-
-issued.map(_.moment)
-```
-
-Writing back names the offset to write at, and does so at either resolution:
-
-```scala mdoc
-Instant.seconds(1787302800L).at(Offset.parse("+03:00").toOption.get).map(_.value)
-
-Moment.of(1787302800L, 5).at(Offset.utc).map(_.value)
-```
-
-An `Offset` is not a zone. It carries no rules and no name, only the displacement, which is
-all a timeline reading needs. `Z` is the canonical spelling of zero, and RFC 3339's
-`-00:00`, which says the writer's offset is unknown, reads as zero:
-
-```scala mdoc
-Offset.parse("-00:00").map(_.value)
-
-Offset.of(1440).isLeft
-```
-
-Second 60 is refused because world's civil time carries no leap second, stated rather than
-quietly folded into the following minute. A space in place of `T`, a missing seconds field,
-and a civil time with no offset at all are refused because RFC 3339 states them:
-
-```scala mdoc
-Stamp.parse("2026-08-21T12:00:60Z").isLeft
-
-Stamp.parse("2026-08-21T12:00:00").isLeft
-```
-
-## Days that do not end at midnight
-
-A hotel's day closes at night audit, a bar's at last orders, a shift crosses the date. A
-figure posted at 01:30 belongs to the previous trading day, so a report bucketed by
-calendar date is wrong by one for everything after the close. `Trading` is the cutover:
-
-```scala mdoc
-val nightAudit = Trading(Time.of(4, 0).toOption.get)
-
-nightAudit.day(DateTime(Date(2026, 8, 21), Time.of(1, 30).toOption.get)).map(_.value)
-
-nightAudit.day(DateTime(Date(2026, 8, 21), Time.of(4, 0).toOption.get)).map(_.value)
-
-nightAudit.opens(Date(2026, 8, 21)).value
-```
-
-A cutover at midnight is the calendar day itself, so a business that keeps ordinary hours
-pays nothing for the vocabulary.
-
-## Two shapes of span
-
-A period stated in a document runs from one day to another and both days are in it: the
-policy year, the statement period, the rate-validity window. That is `Interval`, and
-because both bounds count, it is never empty and its length counts both edges:
-
-```scala mdoc
-val policy = Interval.of(Date(2026, 1, 1), Date(2026, 12, 31)).toOption.get
-
-policy.value
-
-policy.length
-
-policy.contains(Date(2026, 7, 23))
-
-Interval.of(Date(2026, 12, 31), Date(2026, 1, 1))
-```
-
-A period a clock runs against is different: the stay from check-in to check-out, the shift,
-the meter-reading period, the trading day. There the end is the moment the next span starts,
-and counting it twice double-books the room. That is `Window`, half-open over any ordered
-timeline value - `DateTime`, `Instant`, `Moment`, or your own:
-
-```scala mdoc
-val stay = Window
-  .of(DateTime.parse("2026-08-21T14:00:00").toOption.get, DateTime.parse("2026-08-23T11:00:00").toOption.get)
-  .toOption
-  .get
-
-val next = Window
-  .of(DateTime.parse("2026-08-23T11:00:00").toOption.get, DateTime.parse("2026-08-25T11:00:00").toOption.get)
-  .toOption
-  .get
-
-stay.contains(DateTime.parse("2026-08-23T11:00:00").toOption.get)
-
-stay.overlaps(next)
-
-stay.abuts(next)
-
-stay.union(next).map(_.start.value)
-```
-
-Consecutive windows abut without overlapping, which is what lets them tile a timeline.
-Disjoint ones have a gap and no union - a caller who wants the hull regardless takes the
-bounds itself, because that is a different question:
-
-```scala mdoc
-val later = Window
-  .of(DateTime.parse("2026-08-26T00:00:00").toOption.get, DateTime.parse("2026-08-27T00:00:00").toOption.get)
-  .toOption
-  .get
-
-stay.gap(later).map(w => (w.start.value, w.end.value))
-
-stay.union(later)
-```
-
-A trading day is one of these, from its own opening to the next day's:
-
-```scala mdoc
-nightAudit.window(Date(2026, 8, 21)).map(w => (w.start.value, w.end.value))
-```
-
-A window's length is a duration, so it is measured with the quantity algebra rather than
-here - see [Quantities](quantities.md).
-
-## Interest over a period
-
-A day-count convention turns a date range into an exact fraction of a year, which
-`Money.scaled` then applies at a named rounding boundary:
-
-```scala mdoc
-Basis.Actual365F.fraction(Date(2026, 1, 1), Date(2026, 7, 1))
-
-Basis.Thirty360.fraction(Date(2026, 1, 1), Date(2026, 7, 1))
-```
-
-## Calendars label the same day
-
-A `Date` is an epoch day, not a Gregorian date that other calendars convert from. Every
-calendar reads its own labels off that one value, so conversion is composition through the
-day and arithmetic never enters a calendar at all:
-
-```scala mdoc
-import world.Calendar.{Buddhist, Coptic, Ethiopic}
-
-val day = Date(2025, 9, 11)
-
-Ethiopic.at(day)
-
-Coptic.at(day)
-
-Buddhist.at(day)
-```
-
-Entry runs through the named calendar, which is what stops a Buddhist-era year reaching a
-Gregorian constructor - on their own, the components are just three numbers:
-
-```scala mdoc
-Buddhist.of(2569, 1, 1).map(_.value)
-
-Ethiopic.of(2015, 13, 6).map(_.value)
-```
-
-The thirteenth month is short - five days, six in a leap year - and says so:
-
-```scala mdoc
-Ethiopic.of(2016, 13, 6).isLeft
-```
-
-Your own calendar is one more instance. A pure year offset is a single line:
+An `Interval` is an inclusive span of days, the shape a policy period or a statement period is
+written in. `days` counts both ends; the nights of a stay are `end - start`.
 
 ```scala mdoc:silent
-object Anka extends Calendar.Offset("ANKA", -1000)
+val policy = Interval("2026-01-01/2026-12-31")
 ```
 
 ```scala mdoc
-Anka.at(Date(2026, 7, 23))
+policy.days.value
+policy.contains(Date(2026, 7, 23))
+Interval.of(Date(2026, 3, 1), Date(2026, 4, 30)).toOption
+  .flatMap(_.intersection(Interval(YearMonth(2026, 4))))
+  .map(_.value)
 ```
 
-## Age and majority
+A `Window` is half-open, `[start, end)`, over any ordered timeline value - `DateTime`, `Instant`,
+`Moment` - so consecutive shifts or bookings tile without sharing a moment. `Window.Ongoing` is one
+that has begun and not ended, such as a tenancy, and becomes a `Window` once its end is known.
 
-A majority check is a composition, not an operation: add the years to the birth date and
-compare. The leap-day convention is the one `Overflow` names, so 29 February plus eighteen
-years is 28 February under `Constrain` - stated rather than assumed:
+```scala mdoc:silent
+val shift = Window.of(DateTime("2026-07-23T22:00"), DateTime("2026-07-24T06:00"))
+```
 
 ```scala mdoc
-val born = Date(2008, 2, 29)
-val today = Date(2026, 7, 23)
-
-born.plus(Years(18), Overflow.Constrain).map(Ordering[Date].lteq(_, today))
+shift.map(_.contains(DateTime("2026-07-24T06:00")))
 ```
 
-`years` answers the same question as a count where a form needs the number itself:
+## Instants, moments and stamps
+
+`Instant` counts whole seconds since the epoch; `Moment` adds the nanosecond, for file times, audit
+rows and trace spans. A clock's reading enters through a named constructor, flooring toward the past
+on both sides of the epoch:
 
 ```scala mdoc
-born.years(today)
+Instant.millis(-1500L).seconds
+Moment.nanos(1_700_000_000_123_456_789L).value
+Instant.seconds(1_700_000_000L).utc.map(_.value)
 ```
+
+A `Stamp` is an RFC 3339 date-time as it was written: the civil date-time, its fraction and the
+offset, so the writer's offset survives the trip to the timeline and back. `-00:00` is RFC 3339's
+"offset unknown": the civil time is UTC and the writer's local offset is not known, which is not the
+same statement as `Z`. It reads with `stated` false and writes back as it was written.
+
+```scala mdoc
+Stamp.parse("2026-07-23T14:30:05.120+03:00").map(s => (s.instant.seconds, s.value))
+Stamp.parse("2026-07-23T11:30:05-00:00").map(s => (s.stated, s.value))
+Instant.seconds(1_784_806_205L).at(Offset("+03:00")).map(_.value)
+```
+
+## Zones
+
+A `Zone` is a name and its rules. world ships one zone, `Zone.utc`; the rules of every other come
+from where your program finds them: TZif bytes from the system or a build (`Zone.Rules.tzif`, which
+reads a lent `boilerplate.Slice[Read]` and keeps no reference to it), the padded base64 form a
+configuration value carries (`Zone.Rules.parse`), or the facts themselves - an offset, its changes, and
+the POSIX rule that continues them. `tzif` and `value` write rules back as `boilerplate.Bytes` and as
+that base64. Rules of more than 65,536 changes are refused; the IANA database's largest zone records a
+few hundred.
+
+```scala mdoc:silent
+val nairobi = Zone("Africa/Nairobi", Zone.Rules.fixed(Offset("+03:00")))
+val london = Zone.Rules
+  .of(Offset.utc, Vector.empty, Some(Zone.Tail("GMT0BST,M3.5.0/1,M10.5.0")))
+  .map(Zone("Europe/London", _))
+```
+
+Reading an instant in a zone gives the stamp a person there would write. Going the other way, a
+civil time can denote one instant, two (the clocks went back over it) or none (they went forward
+over it), and `resolve` returns which, so the choice is the caller's. For a skipped time the two
+readings are the civil time taken at the offsets either side of the gap:
+
+```scala mdoc:silent
+def readings(local: Zone.Local): (String, List[String]) = local match
+  case Zone.Local.Unique(s)       => ("unique", List(s.value))
+  case Zone.Local.Ambiguous(a, b) => ("repeated", List(a.value, b.value))
+  case Zone.Local.Skipped(a, b)   => ("skipped", List(a.value, b.value))
+```
+
+```scala mdoc
+nairobi.at(Instant.seconds(1_784_806_205L)).map(_.value)
+london.flatMap(_.resolve(DateTime("2026-03-29T01:30"))).map(readings)
+london.flatMap(_.resolve(DateTime("2026-10-25T01:30"))).map(readings)
+```
+
+`first` maps a civil time to the first instant the zone's clock reaches it, which is how a civil
+deadline becomes a timeline one; `window(day)` is a civil day's extent on the timeline, 23 or 25
+hours on a transition day.
+
+## Trading days
+
+A business whose day closes after midnight - a hotel's night audit, a bar's last orders - dates a
+sale by its trading day, not its calendar date:
+
+```scala mdoc:silent
+val night = Trading(Time(4, 0))
+```
+
+```scala mdoc
+night.day(DateTime("2026-07-24T01:30")).map(_.value)
+night.window(Date(2026, 7, 23)).map(w => (w.start.value, w.end.value))
+```
+
+`day(instant, zone)` and `window(day, zone)` take the premises' zone, and `reached` gives the latest
+trading day an instant has reached, which an hour repeated across the cutover does not take back.

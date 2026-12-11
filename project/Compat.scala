@@ -41,8 +41,8 @@ object Compat:
               log.info(s"[compat] $row vs $baseline - TASTy-MiMa: ${problems.size} problems")
               problems.foreach(problem => log.info(s"[compat]   ${problem.getDescription}"))
             case scala.util.Failure(error) =>
-              // No published tasty-query reads 3.9 TASTy, so this is the expected branch at the
-              // current target rather than a defect.
+              // A baseline compiled by a pre-release compiler carries TASTy marked unstable, which
+              // only that compiler's own tooling reads: the report names it and goes on.
               log.warn(s"[compat] $row vs $baseline - TASTy-MiMa could not analyse: $error")
         }
       end if

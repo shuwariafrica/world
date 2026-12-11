@@ -15,14 +15,13 @@
  ****************************************************************************/
 package world
 
-/** The upstream release one curated dataset's rows were taken from. Every
-  * module that ships curated data enumerates its own in a generated register -
-  * `Vintages` in `world`, and the module's own word before it elsewhere - so a
-  * support trail can record what the library knew when it answered, and an
-  * operator can read the whole set without knowing which module holds which.
-  *
-  * `pinned` is the upstream's own version string in the upstream's own
-  * vocabulary - a release tag, a publication date, a registry release number -
-  * so it compares against the upstream directly and is never re-expressed.
+/** The upstream release one curated dataset's rows were taken from: the dataset, where its
+  * publisher keeps it, and the release in the upstream's own words - a registry's update date, a
+  * release tag - so it compares against the upstream directly and is never re-expressed. A module
+  * that ships curated rows names each dataset's vintage beside them, so a support trail records
+  * what the library knew when it answered and a refresh pipeline tells a stale dataset from a
+  * current one. It names them by a `def`, built when asked: a value in the object its lookups
+  * initialise would be built, and linked on Native, by every program that looks anything up. The
+  * source's credit is in the artifact's NOTICE, not here.
   */
 final case class Vintage(dataset: String, source: String, pinned: String) derives CanEqual
